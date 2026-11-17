@@ -183,6 +183,7 @@ export function SwipeFeed({ cards, totalPrompts, framed = false }: { cards: Swip
               <h2>Now make your own.</h2>
               <p>The full library holds {totalPrompts.toLocaleString('en-US')} prompts, every one credited to its creator.</p>
               <Link href="/create/nano-banana" className="swipe-btn">Prompt</Link>
+              <Link href="/nano-banana-pro-prompts" className="swipe-btn is-ghost">Nano Banana Pro prompts, explained</Link>
               <Link href="/feed" className="swipe-btn is-ghost">Browse every prompt</Link>
               <Link href="/blur-face-in-photo" className="swipe-btn is-ghost">Blur a face in a photo</Link>
             </div>

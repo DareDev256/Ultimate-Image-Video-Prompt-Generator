@@ -5,6 +5,7 @@ import { BLOG_POSTS } from '@/lib/blog';
 import { wizardCategories, videoCategories } from '@/lib/categories';
 import feedCards from '@/data/feed-cards.json';
 import { isHeldImage } from '@/lib/held-images';
+import { ENGINE_PAGES, loadEnginePage } from '@/lib/server/engine-pages';
 
 // Every count below is read from the bundled data at build time. The old
 // static public/llms.txt typed 1,377 prompts, 13 categories and 30 showcase
@@ -24,6 +25,10 @@ export function GET() {
   const categories = new Set([...wizardCategories, ...videoCategories].map((c) => c.id)).size;
   const cards = (feedCards as { skip?: boolean }[]).filter((c) => !c.skip).length;
   const fetched = meta.lastFetched.slice(0, 10);
+  const enginePages = ENGINE_PAGES.map((c) => {
+    const d = loadEnginePage(c.slug);
+    return `- [${c.engine} prompts](/${c.slug}): ${d.count.toLocaleString('en-US')} prompts with the image each made, credited to ${d.creators} creators${d.cards.length ? `, ${d.cards.length} explained phrase by phrase` : ''}`;
+  }).join('\n');
 
   const body = `# Ultimate Image & Video Prompt Generator
 
@@ -42,9 +47,10 @@ export function GET() {
 
 - [Home](/): the swipe feed on phones, the 3D showreel on desktop
 - [The Feed](/feed): every prompt, filter by model, source and category, full attribution
+${enginePages}
 - [The Blog](/blog): ${BLOG_POSTS.length} editorial breakdowns
 - [Sources & Credit](/sources): per-repo attribution and licence
-- [Create / Wizard](/create): pick a model, walk the prompt categories, ship
+- [Create / Wizard](/create): pick a model, answer five one-tap questions (or all nine steps), generate
 - [Showcase](/showcase): ${showcase} generated examples with the prompt that made each one
 - [Blur Face in Photo](/blur-face-in-photo): on-device blur, pixelate and crop
 - [Settings](/settings): per-provider API keys and generation defaults

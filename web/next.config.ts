@@ -47,6 +47,12 @@ const nextConfig: NextConfig = {
         hostname: 'cms-assets.youmind.com',
         pathname: '/**',
       },
+      {
+        // X media and video thumbnails: GPT-Image-2 samples on /gpt-image-2-prompts (v2.5.0)
+        protocol: 'https',
+        hostname: 'pbs.twimg.com',
+        pathname: '/**',
+      },
     ],
   },
   async headers() {

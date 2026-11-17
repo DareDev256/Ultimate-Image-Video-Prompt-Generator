@@ -1,5 +1,5 @@
 {
-  "_note": "Generated showcase images kept off every public showcase surface (/showcase, the desktop 3D hero). likeness = a real, recognisable person; suggestive = lingerie, bikini or bedroom framing. Checked by eye 2026-11-16. The feed's own skips live in feed-cards.json; held-images.test.ts keeps the two in step.",
+  "_note": "Generated showcase images kept off every public showcase surface (/showcase, the desktop 3D hero). likeness = a real, recognisable person; suggestive = lingerie, bikini or bedroom framing. Checked by eye 2026-11-16. The feed's own skips live in feed-cards.json; held-images.test.ts keeps the two in step. \"prompts\" holds library prompt ids off the engine landing pages (/nano-banana-pro-prompts, /gpt-image-2-prompts), also checked by eye: a real person or real athlete, or suggestive framing.",
   "images": {
     "/generated-inspiration/nano-banana-1.png": "likeness",
     "/generated-inspiration/nano-banana-13.png": "likeness",
@@ -20,5 +20,19 @@
     "/generated-inspiration/nano-banana-81.png": "suggestive",
     "/generated-inspiration/nano-banana-83.png": "suggestive",
     "/generated-inspiration/nano-banana-89.png": "suggestive"
+  },
+  "prompts": {
+    "10192": "likeness",
+    "10224": "suggestive",
+    "10147": "suggestive",
+    "10209": "likeness",
+    "10221": "likeness",
+    "30010": "suggestive",
+    "30022": "likeness",
+    "30034": "likeness",
+    "30036": "likeness",
+    "30037": "likeness",
+    "30008": "suggestive",
+    "30009": "suggestive"
   }
 }

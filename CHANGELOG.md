@@ -1,6 +1,19 @@
 # Changelog
 
-## [2.4.1] - 2026-11-16
+## [2.5.0] - 2026-11-16
+
+Plan B: search pages, one per image engine, named for the phrase people type.
+
+### Added
+- **`/nano-banana-pro-prompts`** and **`/gpt-image-2-prompts`**, server-rendered so every prompt shown is in the HTML. Names are Google autocomplete's top suggestion for each engine (2026-11-16); the test suite holds each slug to its search phrase. The Nano Banana Pro page leads with what no copy of the upstream list has: the 73 swipe cards, grouped by move (layout, light, style…), each with the phrase that made the image and why. Then prompts by use (thumbnails, comics, avatars, infographics, product shots…), the 24 newest, four questions answered, and a source line. Counts, creators and the fetch date are read from the library at build time.
+- Landing-page rules, enforced in `web/src/lib/server/engine-pages.ts` (7 tests, 4 guards mutation-checked): only prompts whose licence allows reuse (the 52 GPT-Image-2 prompts from a repo with no licence stay in the library but off the page), English only, nothing that needs an uploaded photo, and nothing on the held list. A page under its floor refuses to build.
+- `held-images.json` gains a `prompts` section: 12 library prompts held off the landing pages after checking every image they would show by eye (real people such as Sam Altman, Dario Amodei, Elon Musk and IShowSpeed, film stills, and suggestive framing).
+- JSON-LD on both pages (CollectionPage with an ItemList of credited works, and FAQPage); both in the sitemap and llms.txt; linked from the desktop home and the swipe feed's end card.
+
+### Changed
+- X media (`pbs.twimg.com/media`) is an allowed image host so GPT-Image-2 samples are optimized; GitHub attachment links load directly because they redirect to short-lived signed URLs.
+
+
 
 Finishes plan P2 as specced: Nano Banana by default, the engine as a switch inside the taps.
 

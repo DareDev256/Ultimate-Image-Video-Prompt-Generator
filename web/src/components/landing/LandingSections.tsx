@@ -415,6 +415,12 @@ function ReadDeeper() {
             <Link href="/sources" className="btn btn-ghost">
               Sources &amp; credit
             </Link>
+            <Link href="/nano-banana-pro-prompts" className="btn btn-ghost">
+              Nano Banana Pro prompts
+            </Link>
+            <Link href="/gpt-image-2-prompts" className="btn btn-ghost">
+              GPT-Image-2 prompts
+            </Link>
           </div>
         </div>
 
