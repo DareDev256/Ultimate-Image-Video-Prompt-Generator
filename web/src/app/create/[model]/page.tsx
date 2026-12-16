@@ -10,7 +10,7 @@ import { WizardProgress } from '@/components/wizard/WizardProgress';
 import { WizardStep } from '@/components/wizard/WizardStep';
 import { TapWizard } from '@/components/wizard/TapWizard';
 import { WizardProvider, useWizard, ModelType } from '@/context/WizardContext';
-import { MODEL_NAMES, MODEL_COLORS, isValidModel } from '@/lib/models';
+import { MODEL_NAMES, MODEL_COLORS, isMenuModel, isValidModel, liveId } from '@/lib/models';
 
 function WizardContent() {
   const router = useRouter();
@@ -36,7 +36,11 @@ function WizardContent() {
 
   // Initialize model on mount - restore from localStorage if available
   useEffect(() => {
-    if (isValidModel(modelId)) {
+    if (isValidModel(modelId) && !isMenuModel(modelId)) {
+      // A retired engine in an old link: open the one that replaced it.
+      const live = liveId(modelId);
+      router.replace(live ? `/create/${live}` : '/create');
+    } else if (isValidModel(modelId)) {
       const savedState = localStorage.getItem('wizardState');
       if (savedState) {
         const parsed = JSON.parse(savedState);

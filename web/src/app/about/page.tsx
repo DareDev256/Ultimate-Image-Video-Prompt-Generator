@@ -1,3 +1,4 @@
+import { MENU, joinNames } from '@/lib/registry';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
@@ -24,7 +25,7 @@ export default function AboutPage() {
         eyebrow={`Nine engines · ${promptCount.toLocaleString('en-US')} prompts · zero blank boxes`}
         headline={['Make the shot,', 'skip the blank box.']}
         highlightIndex={1}
-        subhead="Nine modern engines side by side — Nano Banana Pro, GPT-Image-2, Seedance 2.0, Veo 3.1, Kling 3.0, plus the open-source spectrum (Wan, HunyuanVideo, LTX, Mochi). Wizard, feed, sources, anatomy of a prompt. No fluff."
+        subhead={`${MENU.length} current engines side by side: ${joinNames(MENU.slice(0, 6).map((m) => m.label))} and more. Wizard, feed, sources, anatomy of a prompt. No fluff.`}
       >
         {/* Primary CTA — locked copy. */}
         <Link href="/studio" className="btn btn-primary" style={{ paddingInline: '1.75rem' }}>

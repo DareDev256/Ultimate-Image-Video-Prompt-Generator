@@ -13,7 +13,8 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type CSS
 import type { ModelType } from '@/context/WizardContext';
 import { useFreeTier } from '@/hooks/useFreeTier';
 import { modelHasFreeTier, readApiKey } from '@/lib/api-key-resolver';
-import { MODEL_KIND, MODEL_NAMES, MODEL_PROVIDERS, isValidModel } from '@/lib/models';
+import { MODEL_KIND, MODEL_NAMES, MODEL_PROVIDERS, MENU_IDS, isValidModel, liveId } from '@/lib/models';
+import { checkPrompt, defaultModel, freeTierModel, getModel } from '@/lib/registry';
 import { AXIS_LABELS, AXIS_PROMPTS, SHOT_AXES, TIER_BLURBS, TIER_LABELS, scoreShot, type ShotAxis } from '@/lib/shot-grammar';
 import { tapQuestions, type TapQuestion } from '@/lib/tap-questions';
 import type { StudioApp, StudioTile } from '@/lib/studio/apps';
@@ -51,13 +52,16 @@ interface Draft {
   credit?: { title: string; by?: string; byUrl?: string; image?: string; w?: number; h?: number };
 }
 
-const EMPTY: Draft = { text: '', engine: 'nano-banana', shape: '1:1', answers: {} };
+const EMPTY: Draft = { text: '', engine: defaultModel('image').id as ModelType, shape: '1:1', answers: {} };
 const DRAFT_KEY = 'uipg.studio.draft.v1';
 const RESULTS_KEY = 'uipg.studio.results.v1';
 export const INBOX_KEY = 'uipg.studio.inbox.v1';
 /** What the Factory hands over: takes, some of them already made on its card. */
 export type InboxItem = NewResult & { made?: boolean };
-const ENGINES = Object.keys(MODEL_NAMES) as ModelType[];
+const ENGINES: readonly ModelType[] = MENU_IDS;
+
+/** An id from old saved work, as the engine to use now. */
+const current = (id: ModelType): ModelType => liveId(id) ?? EMPTY.engine;
 
 /** Which chip raises which score axis, so the score can send you to the fix. */
 const AXIS_CHIP: Record<ShotAxis, string | null> = {
@@ -130,7 +134,9 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
   const sendable = { text: draft.text, engine: draft.engine, shape: draft.shape, lookPhrase: look?.phrase };
   const final = finalPrompt(sendable);
   const adds = additions(sendable);
+  const engineEntry = getModel(draft.engine);
   const score = useMemo(() => scoreShot(final), [final]);
+  const checks = useMemo(() => checkPrompt(engineEntry, final), [engineEntry, final]);
   const live = liveAnswers(draft.text, draft.answers);
   const free = modelHasFreeTier(draft.engine) && canUseFreeTier;
   const canMake = hasKey || free;
@@ -167,6 +173,7 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
   useEffect(() => {
     let d = readJson<Draft>(localStorage, DRAFT_KEY) ?? EMPTY;
     if (!isValidModel(d.engine)) d = EMPTY;
+    else if (current(d.engine) !== d.engine) d = { ...d, engine: current(d.engine) };
     if (!isShape(d.shape)) d = { ...d, shape: DEFAULT_SHAPE[MODEL_KIND[d.engine]] };
     const stored = readJson<StudioResult[]>(localStorage, RESULTS_KEY) ?? [];
     dispatch({ type: 'load', items: stored.filter((r) => isValidModel(r.engine)) });
@@ -184,10 +191,11 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
       // The box follows the set: its first version, on the set's engine and shape, ready to change.
       const first = inbox[0];
       if (isValidModel(first.engine)) {
+        const engine = current(first.engine);
         d = {
           text: first.box?.text ?? first.prompt,
-          engine: first.engine,
-          shape: coerceShape(first.engine, first.shape),
+          engine,
+          shape: coerceShape(engine, first.shape),
           answers: first.box?.answers ?? {},
           lookId: first.box?.lookId,
         };
@@ -203,7 +211,7 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
     }
     const pre = parsePrefill(new URLSearchParams(window.location.search));
     if (pre.text || pre.engine || pre.shape) {
-      const engine = pre.engine ?? d.engine;
+      const engine = current(pre.engine ?? d.engine);
       d = {
         text: pre.text ?? d.text,
         engine,
@@ -406,10 +414,11 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
   };
 
   const reuse = (r: StudioResult) => {
+    const engine = current(r.engine);
     setDraft({
       text: r.box?.text ?? r.prompt,
-      engine: r.engine,
-      shape: coerceShape(r.engine, r.shape),
+      engine,
+      shape: coerceShape(engine, r.shape),
       answers: r.box?.answers ?? {},
       lookId: r.box?.lookId,
     });
@@ -494,6 +503,16 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
               ) : (
                 <p className="st-pop-teach">Six things make a shot: subject, setting, light, camera, grade and mood. Write a prompt and each gets up to 5 points.</p>
               )}
+              <div className="st-axis-note">
+                <p className="st-fine"><b>{engineEntry.label}:</b> {engineEntry.rules.tip}</p>
+                {checks.length > 0 && (
+                  <ul className="st-mods">
+                    {checks.map((c) => (
+                      <li key={c.text}>{c.text}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
               <p className="st-fine">Scored on the words, on this device, against 1,070 prompts from the library. Nothing is sent.</p>
             </Pop>
   );
@@ -502,7 +521,9 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
     ? 'Using your key'
     : modelHasFreeTier(draft.engine)
       ? `${remaining} of ${limit} free pictures left today`
-      : 'This engine needs your key';
+      : engineEntry.access.via === 'none'
+        ? 'This engine writes the prompt. Make it on the maker\'s site.'
+        : 'This engine needs your key';
 
   return (
     <div className="st-work">
@@ -791,6 +812,11 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
             </span>
           </div>
 
+          <p className="st-engine-note" title={[engineEntry.rules.tip, ...checks.map((c) => c.text)].join(' ')}>
+            <b>{engineEntry.label}</b>
+            <span className={checks[0]?.level === 'warn' ? 'is-warn' : undefined}>{checks[0]?.text ?? engineEntry.rules.tip}</span>
+          </p>
+
           <div className="st-box-row">
             <Pop
               label="Engine"
@@ -806,8 +832,8 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
               }
             >
               <p className="st-pop-teach">
-                Every engine writes and scores prompts. Making a picture here needs a key, except Nano Banana Pro, which
-                is free to try. <Link href="/settings">Add keys</Link>
+                Every engine writes and scores prompts in the shape its maker documents. Making one here needs a key, except {freeTierModel()?.label}, which
+                is free to try. Engines marked Prompt only are made on the maker&apos;s own site. <Link href="/settings">Add keys</Link>
               </p>
               {(['image', 'video'] as const).map((group) => (
                 <div key={group}>
@@ -940,7 +966,7 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
               <button type="button" className="st-btn st-btn-go st-only-desk" onClick={() => commit(true)} disabled={!final} title="Ctrl or Cmd + Enter">
                 Make
               </button>
-            ) : (
+            ) : engineEntry.access.via === 'none' ? null : (
               <Link href="/settings" className="st-btn" title={`${MODEL_NAMES[draft.engine]} needs your own key to make here`}>
                 Add key<span className="st-only-desk">&nbsp;to make</span>
               </Link>
@@ -957,6 +983,7 @@ function EngineTag({ engine }: { engine: ModelType }) {
   const key = !!readApiKey(engine);
   if (key) return <span className="st-opt-tag">Key saved</span>;
   if (modelHasFreeTier(engine)) return <span className="st-opt-tag is-free">Free to try</span>;
+  if (getModel(engine).access.via === 'none') return <span className="st-opt-tag">Prompt only</span>;
   return <span className="st-opt-tag">Needs key</span>;
 }
 

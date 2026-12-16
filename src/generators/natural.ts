@@ -10,8 +10,8 @@ import { PROMPT_SECTIONS } from './sections';
  * `flatMap` merges them into a flat list, which is joined with `. ` separators.
  * Empty sections (returning `[]`) are silently skipped — no gaps in output.
  *
- * This is the primary output format for DALL-E 3 and Kling models.
- * Nano Banana (Gemini) uses the JSON format from {@link generateJSON} instead.
+ * Plain text any image or video model can read. For one model's own prompt
+ * shape, use `composePrompt` from the registry.
  *
  * @param prompt - The structured prompt data to assemble
  * @returns A capitalized, period-terminated natural language prompt string

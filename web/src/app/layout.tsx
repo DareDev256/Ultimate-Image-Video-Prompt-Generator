@@ -5,6 +5,7 @@ import "./studio.css";
 import { Analytics } from "@vercel/analytics/next";
 import { Rail } from "@/components/studio/Rail";
 import { WebsiteJsonLd } from "@/components/seo/JsonLd";
+import { MENU } from "@/lib/registry";
 import { SITE_URL, SITE_NAME, SITE_DESCRIPTION } from "@/lib/site-config";
 
 export const metadata: Metadata = {
@@ -18,15 +19,7 @@ export const metadata: Metadata = {
     'AI prompt generator',
     'image prompts',
     'video prompts',
-    'Nano Banana Pro',
-    'GPT-Image-2',
-    'Seedance',
-    'Veo',
-    'Kling',
-    'HunyuanVideo',
-    'Wan',
-    'LTX-Video',
-    'Mochi',
+    ...MENU.map((m) => m.label),
     'prompt engineering',
   ],
   authors: [{ name: 'James "DareDev256" Olusoga', url: 'https://tdotssolutionsz.com' }],

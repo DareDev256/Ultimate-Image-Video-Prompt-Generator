@@ -6,14 +6,15 @@ import {
   Wand2, Zap, Database, ArrowRight, Sparkles, Film, Clapperboard,
   Video, Aperture, Cpu, Box, Layers,
 } from 'lucide-react';
-import { MODEL_NAMES, MODEL_PROVIDERS, MODEL_KIND } from '@/lib/models';
+import { MODEL_NAMES, MODEL_PROVIDERS, MODEL_KIND, MENU_IDS } from '@/lib/models';
 import type { ModelType } from '@/context/WizardContext';
+import { MENU, getModel, menuFor } from '@/lib/registry';
 
 const STEPS = [
   {
     n: '01',
     title: 'Pick the engine',
-    body: 'Nine models. Two image, seven video. Proprietary heavyweights and open-source picks side by side. Free tier on Gemini, BYOK on the rest.',
+    body: `${MENU.length} models. ${menuFor('image').length} image, ${menuFor('video').length} video. Each one gets the prompt shape its maker documents. Free tries on Gemini, your own key on the rest.`,
     icon: Wand2,
   },
   {
@@ -30,46 +31,36 @@ const STEPS = [
   },
 ] as const;
 
-const MODEL_ICONS: Record<ModelType, React.ComponentType<{ size?: number; className?: string }>> = {
-  'nano-banana': Sparkles,
-  openai: Wand2,
-  seedance: Film,
-  veo: Clapperboard,
-  kling: Video,
-  wan: Aperture,
-  hunyuan: Cpu,
-  ltx: Layers,
-  mochi: Box,
-};
+type Icon = React.ComponentType<{ size?: number; className?: string }>;
+const IMAGE_ICONS: Icon[] = [Sparkles, Wand2, Aperture, Layers, Box, Cpu];
+const VIDEO_ICONS: Icon[] = [Video, Film, Clapperboard, Aperture, Cpu, Layers, Box];
 
-const MODEL_BADGES: Partial<Record<ModelType, string>> = {
-  'nano-banana': 'NEW',
-  openai: 'NEW',
-  seedance: 'HOT',
-  veo: 'NEW',
-  ltx: 'CHEAP',
-  mochi: 'OPEN',
-  hunyuan: 'OPEN',
-  wan: 'OPEN',
-};
+/** Icons are decoration: one per card, in menu order, by kind. */
+const MODEL_ICONS: Partial<Record<ModelType, Icon>> = (() => {
+  let i = 0;
+  let v = 0;
+  const out: Partial<Record<ModelType, Icon>> = {};
+  for (const m of MENU) out[m.id as ModelType] = m.kind === 'image' ? IMAGE_ICONS[i++ % IMAGE_ICONS.length] : VIDEO_ICONS[v++ % VIDEO_ICONS.length];
+  return out;
+})();
 
-const MODEL_TAGLINES: Record<ModelType, string> = {
-  'nano-banana': 'Gemini 3 Pro · 25/day free · text-in-image SOTA',
-  openai: 'Broke the arena leaderboard by 242 pts · up to 4K',
-  seedance: '$0.022/sec · multi-shot · phoneme-level lip-sync',
-  veo: 'Native 4K@60 · synced audio · best dialogue clarity',
-  kling: 'Multi-shot 3–15s · subject continuity · multi-character audio',
-  wan: 'Alibaba MoE · open-source · ~$0.05/sec · 720p',
-  hunyuan: '13B Tencent · open-source · prosumer-runnable · stable text alignment',
-  ltx: 'Lightricks · cheapest hosted at ~$0.04/sec · 1080p–4K',
-  mochi: '10B · Apache 2.0 license · strong prompt-following · self-host friendly',
-};
+const NEW_WITHIN_DAYS = 45;
 
-const MODEL_ORDER: ModelType[] = [
-  'nano-banana', 'openai',
-  'seedance', 'veo', 'kling',
-  'hunyuan', 'wan', 'ltx', 'mochi',
-];
+/** NEW for a model its maker released in the last 45 days. */
+function badgeFor(id: ModelType): string | undefined {
+  const released = getModel(id).released;
+  if (!released) return undefined;
+  const age = (Date.now() - Date.parse(released.length === 7 ? `${released}-28` : released)) / 86_400_000;
+  return age >= 0 && age <= NEW_WITHIN_DAYS ? 'NEW' : undefined;
+}
+
+/** First sentence of the maker's rule for this model. */
+function taglineFor(id: ModelType): string {
+  const tip = getModel(id).rules.tip;
+  return tip.split(/(?<=[.!?])\s/)[0];
+}
+
+const MODEL_ORDER: readonly ModelType[] = MENU_IDS;
 
 export function LandingSections() {
   return (
@@ -243,8 +234,8 @@ function ModelsShowcase() {
 
         <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
           {MODEL_ORDER.map((id, idx) => {
-            const Icon = MODEL_ICONS[id];
-            const badge = MODEL_BADGES[id];
+            const Icon = MODEL_ICONS[id] ?? Sparkles;
+            const badge = badgeFor(id);
             const kind = MODEL_KIND[id];
             return (
               <motion.div
@@ -330,7 +321,7 @@ function ModelsShowcase() {
                       lineHeight: 1.55,
                     }}
                   >
-                    {MODEL_TAGLINES[id]}
+                    {taglineFor(id)}
                   </p>
 
                   <div

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { canonicalModelName } from '@/lib/registry';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -38,23 +39,8 @@ const DATA_DIR = join(process.cwd(), 'public', 'data');
 let _imageCache: ImagePrompt[] | null = null;
 let _videoCache: VideoPrompt[] | null = null;
 
-// Source data has casing inconsistencies — collapse to a canonical name so filters work.
-const MODEL_CANONICAL: Record<string, string> = {
-  'nano banana pro': 'Nano Banana Pro',
-  'nano-banana pro': 'Nano Banana Pro',
-  'nano banana 2': 'Nano Banana 2',
-  'gpt-image-2': 'GPT-Image-2',
-  'gpt image 2': 'GPT-Image-2',
-  'gpt4o': 'GPT-4o Image',
-  'gpt-4o': 'GPT-4o Image',
-  'gpt-4o image': 'GPT-4o Image',
-};
-
-function canonicalModel(name: string): string {
-  if (!name) return name;
-  const key = name.trim().toLowerCase();
-  return MODEL_CANONICAL[key] ?? name.trim();
-}
+// Source data has casing inconsistencies: the registry collapses each name to its label so filters work.
+const canonicalModel = (name: string): string => canonicalModelName(name) ?? name;
 
 function loadImagePrompts(): ImagePrompt[] {
   if (_imageCache) return _imageCache;

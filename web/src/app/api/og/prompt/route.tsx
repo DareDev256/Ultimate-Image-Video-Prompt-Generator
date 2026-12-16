@@ -1,5 +1,6 @@
 import { ImageResponse } from 'next/og';
 import { NextRequest } from 'next/server';
+import { canonicalModelName, findModel } from '@/lib/registry';
 import { loadImagePrompts, loadVideoPrompts, type RawImagePrompt, type RawVideoPrompt } from '@/lib/server/prompt-data';
 
 export const runtime = 'nodejs';
@@ -7,19 +8,11 @@ export const revalidate = 86400; // Per-prompt OG cards rarely change — cache 
 
 const SIZE = { width: 1200, height: 630 } as const;
 
-const MODEL_COLOR_MAP: Record<string, string> = {
-  'Nano Banana Pro': '#00d4ff',
-  'GPT-Image-2': '#00ff88',
-  'GPT-4o Image': '#00ff88',
-  'GPT-Image-2 / Nano Banana 2': '#00ff88',
-  Kling: '#ff00aa',
-  'Kling 3.0': '#ff00aa',
-  'Seedance 2.0': '#ffb300',
-  'Veo 3.1': '#7c4dff',
-};
-
+// Colours come from the registry. Names that only appear in the old corpus
+// resolve to a registry label first (canonicalModelName).
 function modelColor(model: string): string {
-  return MODEL_COLOR_MAP[model] ?? '#00d4ff';
+  const entry = findModel(canonicalModelName(model) ?? model);
+  return entry?.color ?? '#00d4ff';
 }
 
 /** GET /api/og/prompt?id=123&type=image → 1200×630 PNG OG card. */

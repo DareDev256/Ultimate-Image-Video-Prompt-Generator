@@ -4,6 +4,7 @@
  * same code runs on the server at build time and in tests.
  */
 import type { ModelType } from '@/context/WizardContext';
+import { defaultModel } from '@/lib/registry';
 import type { SwipeCard } from '../swipe-types';
 import { tapQuestions, tapSentence } from '../tap-questions';
 import { SHAPES, coerceShape } from './compose';
@@ -89,7 +90,7 @@ export function buildApps(jobs: JobSpec[], src: AppSources): StudioApp[] {
       const card = cards.get(item.id);
       if (look) {
         const kind = item.move ? 'video' : 'image';
-        const engine: ModelType = item.move ? 'veo' : 'nano-banana';
+        const engine = defaultModel(kind).id as ModelType;
         const answers = item.move ? { ...look.answers, 'motion.camera': item.move } : look.answers;
         out.push({
           id: item.move ? `move-${look.id.slice(5)}` : look.id,
@@ -114,7 +115,7 @@ export function buildApps(jobs: JobSpec[], src: AppSources): StudioApp[] {
           image: card.img,
           w,
           h,
-          engine: 'nano-banana',
+          engine: defaultModel('image').id as ModelType,
           shape: nearestShape(w, h),
           text: card.full,
           by: card.by,

@@ -11,11 +11,12 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useWizard, type ModelType } from '@/context/WizardContext';
 import { useDiversePick } from '@/hooks/useDiversePick';
-import { MODEL_KIND, MODEL_NAMES, MODEL_PROVIDERS } from '@/lib/models';
+import { MODEL_KIND, MODEL_NAMES, MODEL_PROVIDERS, MENU_IDS } from '@/lib/models';
+import { modelHasFreeTier } from '@/lib/api-key-resolver';
 import { firstOpen, tapQuestions, tapSentence } from '@/lib/tap-questions';
 
 const ADVANCE_MS = 170;
-const ENGINES = Object.keys(MODEL_NAMES) as ModelType[];
+const ENGINES: readonly ModelType[] = MENU_IDS;
 
 export function TapWizard({ modelId, onDetail }: { modelId: ModelType; onDetail: () => void }) {
   const router = useRouter();
@@ -233,7 +234,7 @@ export function TapWizard({ modelId, onDetail }: { modelId: ModelType; onDetail:
                     onClick={() => switchEngine(id)}
                   >
                     <b>{MODEL_NAMES[id]}</b>
-                    <small>{id === 'nano-banana' ? 'Free to try · ' : ''}{MODEL_PROVIDERS[id]}</small>
+                    <small>{modelHasFreeTier(id) ? 'Free to try · ' : ''}{MODEL_PROVIDERS[id]}</small>
                   </button>
                 ))}
               </div>

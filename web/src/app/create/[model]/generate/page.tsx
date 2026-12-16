@@ -8,7 +8,7 @@ import { Particles } from '@/components/effects/Particles';
 import { ModelType } from '@/context/WizardContext';
 import { MODEL_NAMES, MODEL_COLORS } from '@/lib/models';
 import { useFreeTier } from '@/hooks/useFreeTier';
-import { readApiKey, modelHasFreeTier } from '@/lib/api-key-resolver';
+import { readApiKey, modelHasFreeTier, whyCannotMake } from '@/lib/api-key-resolver';
 import { getModelDefaults } from '@/lib/user-settings';
 
 const loadingMessages = [
@@ -47,24 +47,9 @@ export default function GeneratePage() {
     }
 
     // Check if we can proceed with generation
-    if (!apiKey && !willUseFreeMode) {
-      if (modelId === 'nano-banana' && !canUseFreeTier) {
-        setError('Daily free tier limit reached. Add your own Gemini key in /settings or try again tomorrow.');
-      } else if (modelId === 'kling') {
-        setError('No Kling API key configured. Add it in /settings, or use a fal.ai-hosted video model instead.');
-      } else if (modelHasFreeTier(modelId)) {
-        setError('No API key configured. Add it in /settings.');
-      } else {
-        // fal-hosted models: 6 of them share the same fal.ai key
-        const falModels = ['seedance', 'veo', 'wan', 'hunyuan', 'ltx', 'mochi'];
-        if (falModels.includes(modelId)) {
-          setError('No fal.ai API key configured. One key in /settings unlocks Seedance, Veo, Wan, HunyuanVideo, LTX, and Mochi.');
-        } else if (modelId === 'openai') {
-          setError('No OpenAI API key configured. Add it in /settings to use GPT-Image-2.');
-        } else {
-          setError('No API key configured. Add it in /settings.');
-        }
-      }
+    const blocked = whyCannotMake(modelId, canUseFreeTier);
+    if (blocked) {
+      setError(blocked);
       setIsGenerating(false);
       return;
     }
@@ -158,11 +143,7 @@ export default function GeneratePage() {
       setError('No prompt found. Please go back and create one.');
     } else if (!apiKey && !canUseFree) {
       setIsGenerating(false);
-      if (modelId === 'nano-banana') {
-        setError('Daily free tier limit reached. Please add your own API key or try again tomorrow.');
-      } else {
-        setError('Free tier is only available for Nano Banana. Please add your API key in settings.');
-      }
+      setError(whyCannotMake(modelId, canUseFreeTier) ?? 'No API key configured. Add it in /settings.');
     }
   }, [modelId, isLoaded, canUseFreeTier]);
 

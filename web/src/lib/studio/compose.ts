@@ -6,6 +6,7 @@
 import type { ModelType } from '@/context/WizardContext';
 import { MODEL_KIND } from '../models';
 import { OPTIONS } from '../user-settings';
+import { getModel } from '../registry';
 import { LEAD, TAIL, soften, tapPhrase } from '../tap-questions';
 
 export interface Shape {
@@ -136,7 +137,7 @@ const OPENAI_SIZE: Record<string, string> = {
  * widens what a route takes; a shape a route cannot make is left out.
  */
 export function shapeParams(engine: ModelType, shape: string): Record<string, string> {
-  if (engine === 'openai') return OPENAI_SIZE[shape] ? { size: OPENAI_SIZE[shape] } : {};
+  if (getModel(engine).access.via === 'openai') return OPENAI_SIZE[shape] ? { size: OPENAI_SIZE[shape] } : {};
   if (MODEL_KIND[engine] === 'video') {
     return shapesFor(engine).some((s) => s.id === shape) ? { aspectRatio: shape } : {};
   }

@@ -512,6 +512,10 @@ body:has(.st)::before { display: none; }
 .st-box-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .st-adds { flex: 1; min-width: 0; font-size: 12.5px; color: var(--st-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 4px; }
 .st-adds b { font-weight: 500; color: var(--st-dim); }
+.st-engine-note { display: flex; gap: 8px; align-items: baseline; margin: 0; padding: 0 4px 6px; font-size: 12.5px; line-height: 1.35; color: var(--st-faint); min-width: 0; }
+.st-engine-note b { flex: none; font-weight: 500; color: var(--st-dim); }
+.st-engine-note span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-engine-note .is-warn { color: var(--accent); }
 .st-toast {
   position: absolute;
   right: 12px;

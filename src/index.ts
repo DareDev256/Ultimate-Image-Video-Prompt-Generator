@@ -2,6 +2,7 @@
 import * as p from '@clack/prompts';
 import pc from 'picocolors';
 import { parseArgs, printHelp } from './cli/args';
+import { MENU, CHECKED } from '../web/src/lib/registry';
 import { listTemplates, getTemplate, builtInTemplates } from './core/templates';
 import { getCategoriesForPreset, getCategoriesForPacks } from './core/packs';
 import { runPromptWalkthrough } from './cli/prompts';
@@ -18,6 +19,17 @@ async function main() {
   // Handle help
   if (args.help) {
     printHelp();
+    return;
+  }
+
+  // Handle model list (read from the registry)
+  if (args.listModels) {
+    console.log(`\nCurrent models (checked ${CHECKED}):\n`);
+    for (const m of MENU) {
+      const how = m.access.via === 'none' ? 'prompt only' : 'can make';
+      console.log(`  ${pc.cyan(m.id.padEnd(24))} ${m.label.padEnd(22)} ${m.kind.padEnd(6)} ${how.padEnd(12)} ${pc.dim(m.source ?? '')}`);
+    }
+    console.log('');
     return;
   }
 

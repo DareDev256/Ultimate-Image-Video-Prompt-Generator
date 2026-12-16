@@ -19,11 +19,13 @@ import {
 } from 'lucide-react';
 import { useFreeTier } from '@/hooks/useFreeTier';
 import { useUserSettings } from '@/hooks/useUserSettings';
+import { MENU, freeTierModel, keySlotOf } from '@/lib/registry';
 import {
   MODEL_NAMES,
   MODEL_COLORS,
   MODEL_PROVIDERS,
   MODEL_KIND,
+  MENU_IDS,
   isVideoModel,
 } from '@/lib/models';
 import { OPTIONS, type ImageModelDefaults, type VideoModelDefaults } from '@/lib/user-settings';
@@ -39,56 +41,28 @@ interface ApiKeyConfig {
   unlocks?: string;
 }
 
-const API_KEYS: ApiKeyConfig[] = [
-  {
-    id: 'nano-banana',
-    name: 'Google Gemini',
-    description: 'Unlocks Nano Banana Pro (Gemini 3 Pro Image) — also enables free tier',
-    placeholder: 'AIza...',
-    docsUrl: 'https://ai.google.dev/tutorials/setup',
-    color: '#00d4ff',
-    unlocks: 'Nano Banana Pro',
-  },
-  {
-    id: 'openai',
-    name: 'OpenAI',
-    description: 'GPT-Image-2 image generation',
-    placeholder: 'sk-...',
-    docsUrl: 'https://platform.openai.com/api-keys',
-    color: '#00ff88',
-    unlocks: 'GPT-Image-2',
-  },
-  {
-    id: 'fal',
-    name: 'fal.ai',
-    description: 'Single key unlocks 6 video models — Seedance, Veo, Wan, Hunyuan, LTX, Mochi',
-    placeholder: 'Enter your fal.ai key',
-    docsUrl: 'https://fal.ai/dashboard/keys',
-    color: '#ffb300',
-    unlocks: 'Seedance 2.0, Veo 3.1, Wan 2.6, HunyuanVideo, LTX-Video, Mochi 1',
-  },
-  {
-    id: 'kling',
-    name: 'Kling AI',
-    description: 'Direct Kling API (skip if you only use fal.ai for video)',
-    placeholder: 'Enter your Kling API key',
-    docsUrl: 'https://klingai.com',
-    color: '#ff00aa',
-    unlocks: 'Kling 3.0 (direct)',
-  },
-];
+/** One entry per way the app reaches a model. Which models each key opens comes from the registry. */
+const PROVIDERS = [
+  { via: 'gemini', name: 'Google Gemini', placeholder: 'AIza...', docsUrl: 'https://ai.google.dev/tutorials/setup', color: '#00d4ff', note: 'also turns on the free tries' },
+  { via: 'openai', name: 'OpenAI', placeholder: 'sk-...', docsUrl: 'https://platform.openai.com/api-keys', color: '#00ff88', note: 'image generation' },
+  { via: 'fal', name: 'fal.ai', placeholder: 'Enter your fal.ai key', docsUrl: 'https://fal.ai/dashboard/keys', color: '#ffb300', note: 'one key for every video model listed here' },
+] as const;
 
-const MODEL_ORDER: ModelType[] = [
-  'nano-banana',
-  'openai',
-  'seedance',
-  'veo',
-  'kling',
-  'hunyuan',
-  'wan',
-  'ltx',
-  'mochi',
-];
+const API_KEYS: ApiKeyConfig[] = PROVIDERS.map((p) => {
+  const models = MENU.filter((m) => m.access.via === p.via);
+  const slot = keySlotOf(models[0]) ?? '';
+  return {
+    id: slot.replace(/ApiKey$/, ''),
+    name: p.name,
+    description: `Opens ${models.length} ${models.length === 1 ? 'model' : 'models'}, ${p.note}`,
+    placeholder: p.placeholder,
+    docsUrl: p.docsUrl,
+    color: p.color,
+    unlocks: models.map((m) => m.label).join(', '),
+  };
+});
+
+const MODEL_ORDER: readonly ModelType[] = MENU_IDS;
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -204,7 +178,7 @@ export default function SettingsPage() {
                 className="text-[10px] uppercase tracking-[0.35em] mb-1"
                 style={{ color: 'var(--color-accent)', fontFamily: 'var(--font-mono)' }}
               >
-                Free tier · Nano Banana Pro
+                Free tier · {freeTierModel()?.label}
               </p>
               <p
                 className="text-base"

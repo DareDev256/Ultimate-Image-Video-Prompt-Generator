@@ -12,6 +12,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { SwipeCard } from '@/lib/swipe-types';
+import { freeTierModel } from '@/lib/registry';
+
+/** The engine the free tries run on. */
+const FREE_ENGINE = freeTierModel()!;
 
 const ONBOARD_KEY = 'uivpg.swipe.onboarded.v1';
 const LIGHT = ['soft window light', 'hard top key light with rim lights', 'neon reflections on wet streets', 'golden hour backlight'];
@@ -122,7 +126,7 @@ export function SwipeFeed({ cards, totalPrompts, framed = false }: { cards: Swip
       say('Storage is blocked here, so copy it instead');
       return;
     }
-    router.push('/create/nano-banana/generate');
+    router.push(`/create/${FREE_ENGINE.id}/generate`);
   };
 
   return (
@@ -182,7 +186,7 @@ export function SwipeFeed({ cards, totalPrompts, framed = false }: { cards: Swip
               <span className="swipe-ing">That is {cards.length} moves</span>
               <h2>Now make your own.</h2>
               <p>The full library holds {totalPrompts.toLocaleString('en-US')} prompts, every one credited to its creator.</p>
-              <Link href="/create/nano-banana" className="swipe-btn">Prompt</Link>
+              <Link href={`/create/${FREE_ENGINE.id}`} className="swipe-btn">Prompt</Link>
               <Link href="/feed" className="swipe-btn is-ghost">Browse every prompt</Link>
               <Link href="/blur-face-in-photo" className="swipe-btn is-ghost">Blur a face in a photo</Link>
             </div>
@@ -190,7 +194,7 @@ export function SwipeFeed({ cards, totalPrompts, framed = false }: { cards: Swip
         </div>
 
         <nav className="swipe-top" aria-label="Sections">
-          <Link href="/create/nano-banana">Prompt</Link>
+          <Link href={`/create/${FREE_ENGINE.id}`}>Prompt</Link>
           <span className="is-on" aria-current="page">Learn</span>
           <Link href="/blur-face-in-photo">Blur</Link>
         </nav>
@@ -305,7 +309,7 @@ function SheetView({
             <h3>Your prompt</h3>
             <p className="swipe-built">{prompt}</p>
             <button ref={first} type="button" className="swipe-btn" onClick={() => onMake(prompt)}>
-              Make it with Nano Banana
+              Make it with {FREE_ENGINE.label}
             </button>
             <div className="swipe-row2">
               <button type="button" className="swipe-btn is-ghost" onClick={() => onCopy(prompt)}>Copy</button>

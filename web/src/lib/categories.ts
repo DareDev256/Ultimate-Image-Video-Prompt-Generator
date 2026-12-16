@@ -362,7 +362,7 @@ export const wizardCategories: WizardCategory[] = [
   },
 ];
 
-// Video-specific categories for Kling
+// Video-specific categories
 export const videoCategories: WizardCategory[] = [
   ...wizardCategories.slice(0, 6), // Subject, Setting, Style, Lighting, Camera, Mood
   {
