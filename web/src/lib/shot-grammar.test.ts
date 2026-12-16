@@ -273,3 +273,31 @@ describe('labels', () => {
     }
   });
 });
+
+describe('plain sentences', () => {
+  // Typed prompts are ordinary sentences. Before the plain-sentence pass these scored 0 and 5.
+  test('a short plain sentence now reads as workable-ish, not as nothing', () => {
+    const fox = scoreShot('a red fox in snow at dawn');
+    expect(fox.total).toBeGreaterThanOrEqual(7);
+    expect(fox.axes.subject.score).toBe(2);
+    expect(fox.axes.setting.score).toBe(2);
+    expect(fox.axes.light.score).toBe(2);
+    const girl = scoreShot('a girl in a red dress walking down a street');
+    expect(girl.total).toBeGreaterThanOrEqual(7);
+  });
+
+  test('the plain-sentence floor never outranks a mined term', () => {
+    const plain = scoreShot('a red fox in snow at dawn');
+    const mined = scoreShot('a red fox, 85mm lens, shallow depth of field, golden hour, rim light, kodak portra grade');
+    expect(mined.total).toBeGreaterThan(plain.total);
+    for (const axis of ['subject', 'setting', 'light', 'camera', 'grade', 'mood'] as const) {
+      if (plain.axes[axis].score > 0) expect(plain.axes[axis].score).toBeLessThanOrEqual(2);
+    }
+  });
+
+  test('junk still scores nothing', () => {
+    for (const junk of ['asdf qwerty zxcv', 'make it good', 'best quality masterpiece 8k', 'I want a nice picture please', 'blah blah blah blah blah blah']) {
+      expect(scoreShot(junk).total).toBeLessThanOrEqual(2);
+    }
+  });
+});

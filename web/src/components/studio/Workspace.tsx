@@ -136,7 +136,7 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
   const adds = additions(sendable);
   const engineEntry = getModel(draft.engine);
   const score = useMemo(() => scoreShot(final), [final]);
-  const checks = useMemo(() => checkPrompt(engineEntry, final), [engineEntry, final]);
+  const checks = checkPrompt(engineEntry, final);
   const live = liveAnswers(draft.text, draft.answers);
   const free = modelHasFreeTier(draft.engine) && canUseFreeTier;
   const canMake = hasKey || free;
