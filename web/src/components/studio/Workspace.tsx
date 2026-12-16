@@ -239,7 +239,7 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
   useEffect(() => {
     if (!making) return;
     setNow(Date.now());
-    const t = setInterval(() => setNow(Date.now()), 1000);
+    const t = setInterval(() => setNow(Date.now()), 400);
     return () => clearInterval(t);
   }, [making]);
 
@@ -258,6 +258,42 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [picked, zoom]);
+
+  // Under the stage: the picked take's own set, in the order it was written, or every take.
+  const inSet = picked?.set ? results.filter((r) => r.set?.id === picked.set?.id).sort((a, b) => a.n - b.n) : null;
+  const strip = inSet ?? results;
+
+  useEffect(() => {
+    if (!selected) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      const el = document.activeElement;
+      if (el && /^(TEXTAREA|INPUT|SELECT)$/.test(el.tagName)) return;
+      if (document.querySelector('.st-pop')) return;
+      const i = strip.findIndex((r) => r.id === selected);
+      const next = strip[i + (e.key === 'ArrowRight' ? 1 : -1)];
+      if (next) {
+        e.preventDefault();
+        setSelected(next.id);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  /** The same prompt again, as a new take. */
+  const again = (r: StudioResult) => {
+    const id = newId();
+    const { n: _n, status: _s, at: _a, media: _m, error: _e, startedAt: _t, set: _set, ...rest } = r;
+    void [_n, _s, _a, _m, _e, _t, _set];
+    const item: NewResult = { ...rest, id };
+    dispatch({ type: 'add', items: [item], now: Date.now() });
+    pick(id);
+    runMake(item);
+  };
+  const able = (r: StudioResult) => !!readApiKey(r.engine) || (modelHasFreeTier(r.engine) && canUseFreeTier);
+  const makeFor = (r: StudioResult) =>
+    r.status === 'making' || !able(r) ? undefined : r.status === 'done' ? () => again(r) : () => runMake(r);
 
   const pick = (id: string | null) => {
     setZoom(false);
@@ -284,6 +320,7 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
     async (r: Pick<StudioResult, 'id' | 'prompt' | 'engine' | 'shape' | 'kind'>) => {
       dispatch({ type: 'start', id: r.id, now: Date.now() });
       const out = await requestMake(r, canUseFreeTier);
+      setToast('');
       if (!out.ok) {
         dispatch({ type: 'fail', id: r.id, error: out.error });
         return;
@@ -491,7 +528,8 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
         </span>
       </header>
 
-      <main className={`st-feed${picked ? ' has-stage' : ''}`} aria-label="Results" ref={feedRef}>
+      <main className={`st-feed${picked ? ' has-stage' : ''}${inSet ? ' has-set' : ''}`} aria-label="Results" ref={feedRef}>
+        <div className="st-col">
         {picked && (
           <section className="st-stage" aria-label={`${take(picked.n)} on the stage`}>
             <div className="st-stage-view" style={{ '--r': ratioOf(picked.shape).toFixed(3) } as CSSProperties}>
@@ -512,80 +550,51 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
             />
           </section>
         )}
-        {picked && results.length > 1 && <p className="st-label st-takes-label">All takes</p>}
-        {loaded && results.length === 0 && final && (
-          <div className="st-ready">
-            {draft.credit?.image && draft.credit.w && draft.credit.h && (
-              <Image
-                className="st-ready-pic"
-                src={draft.credit.image}
-                alt=""
-                width={draft.credit.w}
-                height={draft.credit.h}
-                style={{ '--r': (draft.credit.w / draft.credit.h).toFixed(3) } as CSSProperties}
-                sizes="(max-width: 767px) 44vw, 300px"
-                priority
-              />
-            )}
-            <div>
-              <p className="st-label">{draft.credit?.image ? 'Reference' : 'In the box'}</p>
-              <h2>{draft.credit?.title ?? 'Your shot'} is in the box.</h2>
-              <p>
-                {canMake ? 'Press Make to see your own version' : 'Press Copy to take the prompt'}, or change it first:{' '}
-                {Object.keys(live).length > 0 ? 'the chips swap one part at a time' : 'edit the words, or add a part with a chip'}.
-                It scores {score.total} of 30{score.total < 12 ? ': the score on the box says what is missing' : ''}.
-              </p>
-            </div>
-          </div>
-        )}
-        {loaded && results.length === 0 && !final && !fetching && (
-          <div className="st-empty">
-            <h2>Write a shot in the box, or start from a finished one.</h2>
-            <p>
-              Each prompt you copy or make lands here as a take, newest first. Nothing leaves this browser until you
-              press Make.
-            </p>
-            <p className="st-label">Starters</p>
-            <div className="st-wall is-small">
-              {starters.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  className="st-tile"
-                  style={{ '--r': (t.w / t.h).toFixed(3) } as CSSProperties}
-                  onClick={() => loadApp(t.id)}
-                  aria-label={`Start from ${t.title}`}
-                >
-                  <Image src={t.image} alt="" width={t.w} height={t.h} sizes="(max-width: 767px) 40vw, 220px" />
-                  <span className="st-tile-cap">
-                    <span className="st-tile-name">{t.title}</span>
+        {loaded && picked && strip.length > 1 && (
+          <section className={`st-under${inSet ? ' is-set' : ''}`} aria-label={inSet ? `Set: ${picked.set?.name}` : 'All takes'}>
+            <header className="st-run-head">
+              <h2>{inSet ? picked.set?.name : 'All takes'}</h2>
+              {inSet && (
+                <>
+                  <span className="st-num">
+                    {inSet.filter((r) => r.status === 'done').length} of {inSet.length} made
                   </span>
-                </button>
+                  {inSet.some((r) => r.status === 'slate' || r.status === 'failed') && able(picked) && (
+                    <button
+                      type="button"
+                      className="st-btn st-btn-sm st-btn-go"
+                      onClick={() => makeSet(inSet)}
+                      disabled={inSet.some((r) => r.status === 'making')}
+                    >
+                      {inSet.some((r) => r.status === 'making') ? 'Making' : 'Make the rest'}
+                    </button>
+                  )}
+                  <button type="button" className="st-btn st-btn-sm" onClick={() => pick(null)}>
+                    All takes
+                  </button>
+                </>
+              )}
+              <span className="st-keys st-only-desk" aria-hidden="true">← → to step</span>
+            </header>
+            <div className="st-wall is-strip">
+              {strip.map((r) => (
+                <div key={r.id} className="st-strip-item" style={{ '--r': ratioOf(r.shape).toFixed(3) } as CSSProperties}>
+                  <ResultTile
+                    r={r}
+                    now={now}
+                    selected={r.id === selected}
+                    landed={false}
+                    bare={!!inSet}
+                    onSelect={() => pick(r.id)}
+                    onReuse={() => reuse(r)}
+                    onCopy={async () => say((await copyText(r.prompt)) ? 'Copied' : 'Could not copy')}
+                    onMake={makeFor(r)}
+                  />
+                  {inSet && <span className="st-strip-cap">{r.title}</span>}
+                </div>
               ))}
             </div>
-          </div>
-        )}
-        {loaded && picked && results.length > 1 && (
-          <div className="st-wall is-strip">
-            {results.map((r) => (
-              <ResultTile
-                key={r.id}
-                r={r}
-                now={now}
-                selected={r.id === selected}
-                landed={false}
-                onSelect={() => pick(r.id === selected ? null : r.id)}
-                onReuse={() => reuse(r)}
-                onCopy={async () => say((await copyText(r.prompt)) ? 'Copied' : 'Could not copy')}
-                onMake={
-                  (r.status === 'slate' || r.status === 'failed') &&
-                  (!!readApiKey(r.engine) || (modelHasFreeTier(r.engine) && canUseFreeTier))
-                    ? () => runMake(r)
-                    : undefined
-                }
-              />
-            ))}
-          </div>
+          </section>
         )}
         {loaded &&
           !picked &&
@@ -602,12 +611,7 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
                     onSelect={() => pick(r.id === selected ? null : r.id)}
                     onReuse={() => reuse(r)}
                     onCopy={async () => say((await copyText(r.prompt)) ? 'Copied' : 'Could not copy')}
-                    onMake={
-                      (r.status === 'slate' || r.status === 'failed') &&
-                      (!!readApiKey(r.engine) || (modelHasFreeTier(r.engine) && canUseFreeTier))
-                        ? () => runMake(r)
-                        : undefined
-                    }
+                    onMake={makeFor(r)}
                   />
                 ))}
               </div>
@@ -640,6 +644,7 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
               </section>
             );
           })}
+        </div>
       </main>
 
       {zoom && picked?.status === 'done' && picked.media && picked.kind === 'image' && (
@@ -967,11 +972,14 @@ function ResultTile({
   onReuse,
   onCopy,
   onMake,
+  bare,
 }: {
   r: StudioResult;
   now: number;
   selected: boolean;
   landed: boolean;
+  /** In a set row the label sits under the picture, not on it. */
+  bare?: boolean;
   onSelect: () => void;
   onReuse: () => void;
   onCopy: () => void;
@@ -998,7 +1006,7 @@ function ResultTile({
             // eslint-disable-next-line @next/next/no-img-element -- a data URL from the generate route; nothing for the optimizer to do
             <img className="st-res-media" src={r.media} alt="" />
           )}
-          <span className="st-res-tag">{r.set && r.title ? r.title : take(r.n)}</span>
+          {!bare && <span className="st-res-tag">{r.set && r.title ? r.title : take(r.n)}</span>}
         </>
       ) : (
         <span className="st-slate">
@@ -1028,8 +1036,12 @@ function ResultTile({
       {r.status !== 'making' && (
         <span className="st-res-acts">
           {onMake && (
-            <button type="button" onClick={onMake} aria-label={`${r.status === 'failed' ? 'Retry' : 'Make'} ${take(r.n)}`}>
-              {r.status === 'failed' ? 'Retry' : 'Make'}
+            <button
+              type="button"
+              onClick={onMake}
+              aria-label={`${r.status === 'failed' ? 'Retry' : r.status === 'done' ? 'Make again:' : 'Make'} ${take(r.n)}`}
+            >
+              {r.status === 'failed' ? 'Retry' : r.status === 'done' ? 'Again' : 'Make'}
             </button>
           )}
           <button type="button" onClick={onReuse} aria-label={`Reuse ${take(r.n)} in the box`}>

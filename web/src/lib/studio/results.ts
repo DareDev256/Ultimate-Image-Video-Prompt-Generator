@@ -109,8 +109,10 @@ export const TYPICAL_SECONDS: Record<'image' | 'video', number> = { image: 18, v
  * reaches the top on its own: only a finished picture completes it.
  */
 export function fillFraction(elapsedMs: number, kind: 'image' | 'video'): number {
-  const t = Math.max(0, elapsedMs) / 1000 / TYPICAL_SECONDS[kind];
-  return Math.min(0.94, 1 - Math.exp(-1.6 * t));
+  const ms = Math.max(0, elapsedMs);
+  const t = ms / 1000 / TYPICAL_SECONDS[kind];
+  // A quick first step, so a tile is seen to start the moment it is pressed.
+  return Math.min(0.94, 0.06 * Math.min(1, ms / 300) + 0.94 * (1 - Math.exp(-1.6 * t)));
 }
 
 export interface ResultRun {

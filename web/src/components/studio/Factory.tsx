@@ -109,7 +109,7 @@ export function Factory({ flow, flows, looks }: { flow: StudioFlow; flows: { id:
   useEffect(() => {
     if (!busy) return;
     setNow(Date.now());
-    const t = setInterval(() => setNow(Date.now()), 1000);
+    const t = setInterval(() => setNow(Date.now()), 400);
     return () => clearInterval(t);
   }, [busy]);
 
@@ -136,7 +136,9 @@ export function Factory({ flow, flows, looks }: { flow: StudioFlow; flows: { id:
     setNote(plan.held.length ? `${plan.held.length} wait: today's free pictures cover ${plan.run.length}.` : '');
     runPool(plan.run, 2, makeOne);
     // On a phone the set card is far below the button: go to where the pictures arrive.
-    document.querySelector('.st-node.is-set .st-node-out')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (window.matchMedia('(max-width: 767px)').matches) {
+      document.querySelector('.st-node.is-set .st-node-out')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
   };
   const makeLabel = busy
     ? 'Making'
@@ -148,7 +150,9 @@ export function Factory({ flow, flows, looks }: { flow: StudioFlow; flows: { id:
 
   // A pressed version's prompt can open below the fold: bring it into view.
   useEffect(() => {
-    if (peek) document.querySelector('.st-shot-peek')?.scrollIntoView({ block: 'nearest' });
+    if (peek && window.matchMedia('(max-width: 767px)').matches) {
+      document.querySelector('.st-shot-peek')?.scrollIntoView({ block: 'nearest' });
+    }
   }, [peek]);
 
   const setEngine = (next: ModelType) => {
@@ -512,7 +516,32 @@ export function Factory({ flow, flows, looks }: { flow: StudioFlow; flows: { id:
                 <p className="is-empty">The set appears here once step 1 has a subject.</p>
               ) : (
                 <>
-                  <ol className={`st-shots${ratio < 0.7 ? ' is-tall' : ''}`}>
+                  {(() => {
+                    const item = set.find((x) => x.id === peek);
+                    if (!item) return <p className="st-shot-hint">Press a version to read its prompt.</p>;
+                    const m = made[item.id];
+                    return (
+                      <div className="st-shot-peek">
+                        <div className="st-set-top">
+                          <b>{item.label}</b>
+                          <span>{item.score}/30</span>
+                        </div>
+                        <p>{m?.status === 'failed' ? m.error : item.prompt}</p>
+                        <div className="st-set-acts">
+                          <button type="button" onClick={() => copy(item.id, item.prompt)}>
+                            {copied === item.id ? 'Copied' : 'Copy'}
+                          </button>
+                          <Link href={studioHref({ text: item.prompt, engine, shape })}>Edit in Create</Link>
+                          {canMake && m?.status !== 'making' && m?.status !== 'done' && (
+                            <button type="button" onClick={() => makeOne(item)}>
+                              {m?.status === 'failed' ? 'Try again' : 'Make this one'}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
+                  <ol className={`st-shots is-${set.length}${ratio < 0.7 ? ' is-tall' : ''}`}>
                     {set.map((item, i) => {
                       const m = made[item.id];
                       const elapsed = m?.status === 'making' && now ? Math.max(0, now - m.startedAt) : 0;
@@ -549,31 +578,6 @@ export function Factory({ flow, flows, looks }: { flow: StudioFlow; flows: { id:
                       );
                     })}
                   </ol>
-                  {(() => {
-                    const item = set.find((x) => x.id === peek);
-                    if (!item) return <p className="st-shot-hint">Press a version to read its prompt.</p>;
-                    const m = made[item.id];
-                    return (
-                      <div className="st-shot-peek">
-                        <div className="st-set-top">
-                          <b>{item.label}</b>
-                          <span>{item.score}/30</span>
-                        </div>
-                        <p>{m?.status === 'failed' ? m.error : item.prompt}</p>
-                        <div className="st-set-acts">
-                          <button type="button" onClick={() => copy(item.id, item.prompt)}>
-                            {copied === item.id ? 'Copied' : 'Copy'}
-                          </button>
-                          <Link href={studioHref({ text: item.prompt, engine, shape })}>Edit in Create</Link>
-                          {canMake && m?.status !== 'making' && m?.status !== 'done' && (
-                            <button type="button" onClick={() => makeOne(item)}>
-                              {m?.status === 'failed' ? 'Try again' : 'Make this one'}
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })()}
                   <button type="button" className="st-shot-copyall" onClick={() => copy('all', all)}>
                     {copied === 'all' ? 'Copied' : `Copy all ${set.length} prompts`}
                   </button>
