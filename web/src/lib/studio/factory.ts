@@ -62,6 +62,9 @@ export interface SetItem {
   /** The value this version changed. */
   label: string;
   prompt: string;
+  /** The sentence before the look is added, and the answers it was built from: what Create's box needs to keep the chips live. */
+  sentence: string;
+  answers: Record<string, string>;
 }
 
 /** The batch. Empty until there is a subject: a set of shots of nothing teaches nothing. */
@@ -76,6 +79,8 @@ export function buildSet(input: FactoryInput): SetItem[] {
     return {
       label: value,
       prompt: look ? `${sentence} ${look[0].toUpperCase()}${look.slice(1)}.` : sentence,
+      sentence,
+      answers,
     };
   });
 }

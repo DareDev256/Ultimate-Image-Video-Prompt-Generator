@@ -181,7 +181,13 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
       // The box follows the set: its first version, on the set's engine and shape, ready to change.
       const first = inbox[0];
       if (isValidModel(first.engine)) {
-        d = { text: first.prompt, engine: first.engine, shape: coerceShape(first.engine, first.shape), answers: {} };
+        d = {
+          text: first.box?.text ?? first.prompt,
+          engine: first.engine,
+          shape: coerceShape(first.engine, first.shape),
+          answers: first.box?.answers ?? {},
+          lookId: first.box?.lookId,
+        };
       }
       // Pictures made on the Factory card were kept by id; they follow their prompts in.
       for (const item of inbox) {
@@ -314,6 +320,12 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
       textRef.current?.focus();
       return;
     }
+    // The same prompt copied twice is one take, not two.
+    const twin = results.find((r) => r.prompt === final && r.engine === draft.engine && r.shape === draft.shape);
+    if (!make && twin) {
+      say((await copyText(final)) ? `Copied. Already saved as ${take(twin.n).toLowerCase()}.` : `Already saved as ${take(twin.n).toLowerCase()}.`);
+      return;
+    }
     const id = newId();
     const item: NewResult = {
       id,
@@ -325,6 +337,7 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
       look: look?.name,
       title: draft.credit?.title,
       by: draft.credit?.by && draft.credit.byUrl ? { name: draft.credit.by, url: draft.credit.byUrl } : undefined,
+      box: { text: draft.text, answers: draft.answers, lookId: draft.lookId },
     };
     const n = results.reduce((max, r) => Math.max(max, r.n), 0) + 1;
     dispatch({ type: 'add', items: [item], now: Date.now() });
@@ -353,7 +366,13 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
   };
 
   const reuse = (r: StudioResult) => {
-    setDraft({ text: r.prompt, engine: r.engine, shape: coerceShape(r.engine, r.shape), answers: {} });
+    setDraft({
+      text: r.box?.text ?? r.prompt,
+      engine: r.engine,
+      shape: coerceShape(r.engine, r.shape),
+      answers: r.box?.answers ?? {},
+      lookId: r.box?.lookId,
+    });
     textRef.current?.focus();
     say(`${take(r.n)} is back in the box`);
   };
@@ -409,7 +428,7 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
                               <>
                                 {a.matched.length > 0
                                   ? `Found: ${plainWords(a.matched).slice(0, 2).join(', ')}. One more detail lifts it. `
-                                  : `${AXIS_PROMPTS[axis].split('. ')[0]}. `}
+                                  : `${AXIS_PROMPTS[axis].split('. ')[0].replace(/\.+$/, '')}. `}
                                 {chip && (
                                   <button type="button" onClick={() => toggle(chip)(true)}>
                                     {chip === 'look' ? 'Pick a look' : `Add ${AXIS_LABELS[axis].toLowerCase()}`}
@@ -546,7 +565,30 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
             </div>
           </div>
         )}
+        {loaded && picked && results.length > 1 && (
+          <div className="st-wall is-strip">
+            {results.map((r) => (
+              <ResultTile
+                key={r.id}
+                r={r}
+                now={now}
+                selected={r.id === selected}
+                landed={false}
+                onSelect={() => pick(r.id === selected ? null : r.id)}
+                onReuse={() => reuse(r)}
+                onCopy={async () => say((await copyText(r.prompt)) ? 'Copied' : 'Could not copy')}
+                onMake={
+                  (r.status === 'slate' || r.status === 'failed') &&
+                  (!!readApiKey(r.engine) || (modelHasFreeTier(r.engine) && canUseFreeTier))
+                    ? () => runMake(r)
+                    : undefined
+                }
+              />
+            ))}
+          </div>
+        )}
         {loaded &&
+          !picked &&
           groupRuns(results).map((run) => {
             const tiles = (
               <div className="st-wall">
@@ -675,6 +717,10 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
                 </>
               }
             >
+              <p className="st-pop-teach">
+                Every engine writes and scores prompts. Making a picture here needs a key, except Nano Banana Pro, which
+                is free to try. <Link href="/settings">Add keys</Link>
+              </p>
               {(['image', 'video'] as const).map((group) => (
                 <div key={group}>
                   <p className="st-group-label">{group === 'image' ? 'Image' : 'Video'}</p>
@@ -693,10 +739,6 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
                   </ul>
                 </div>
               ))}
-              <p className="st-fine">
-                Every engine writes and scores prompts. Making a picture here needs a key, except Nano Banana Pro, which
-                is free to try. <Link href="/settings">Add keys</Link>
-              </p>
             </Pop>
 
             <Pop

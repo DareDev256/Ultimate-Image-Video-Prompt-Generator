@@ -135,6 +135,8 @@ export function Factory({ flow, flows, looks }: { flow: StudioFlow; flows: { id:
     if (busy || plan.run.length === 0) return;
     setNote(plan.held.length ? `${plan.held.length} wait: today's free pictures cover ${plan.run.length}.` : '');
     runPool(plan.run, 2, makeOne);
+    // On a phone the set card is far below the button: go to where the pictures arrive.
+    document.querySelector('.st-node.is-set .st-node-out')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   };
   const makeLabel = busy
     ? 'Making'
@@ -232,6 +234,7 @@ export function Factory({ flow, flows, looks }: { flow: StudioFlow; flows: { id:
       look: look?.name,
       title: item.label,
       set: { id: setId, name },
+      box: { text: item.sentence, answers: item.answers, lookId: look?.id },
       // A picture that came back as a link travels as it is; one kept in this browser follows by id.
       made: made[item.id]?.status === 'done',
     }));

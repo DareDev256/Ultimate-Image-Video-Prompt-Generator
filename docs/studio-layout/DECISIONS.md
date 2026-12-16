@@ -23,3 +23,5 @@ Nobody was awake. Each line is a call that would otherwise have been a question.
 19. **Takes keep one size on desktop.** A justified wall made one take bigger than its neighbours. Takes now sit at one row height and their own shape.
 20. **Details moved from a right panel to a stage.** Critic round 2: a made picture stayed a thumbnail. The brief asked for details on the right only when you pick one; they are still only there when you pick one, but they now sit beside a large view of the take instead of in a narrow panel. Making a take puts it on the stage.
 21. **Phone sheets stop above the tab bar.** They used to slide under it and hide their last row.
+22. **The stage gives up height for the takes row.** Critic round 3: work has to pile up where you can see it. The picture is a little smaller on the stage; pressing it still opens it full size.
+23. **A take remembers its box.** Reuse and a Factory set restore the chips and the look, not flat text. Copying an unchanged prompt twice does not make a second take.

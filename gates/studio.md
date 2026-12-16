@@ -46,3 +46,4 @@ A critic with fresh context gets this file and the running pages at 1440 and 390
 |---|---|---|
 | 1 | 76 | The Factory never made anything, and its batch landed in Create as a wall of identical text. Fixed: the set card makes each version on its own tile, and a set stays grouped in Create with a Make all button. |
 | 2 | 82 | The workspace never showed a made picture at a size you can judge. Fixed: the picked take fills a stage with its details and the reference beside it, other takes sit in a strip with Reuse, Copy and Retry on hover, and a press opens the picture full size. |
+| 3 | 83 | With a picture on the stage, earlier takes fell behind the prompt box. Fixed: the stage is capped so stage, a full row of takes and the box all fit at 900 px with no scrolling. Reuse and Factory sets now bring their chips and look back into the box. |

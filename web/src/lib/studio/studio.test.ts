@@ -422,4 +422,16 @@ describe('sets: a Factory batch that can be made and stays together', () => {
     const again = reduceResults(state, { type: 'adopt', id: 'a', media: 'https://example.com/other.png' });
     expect(again.find((r) => r.id === 'a')?.media).toBe('https://example.com/a.png');
   });
+
+  test('a version carries what the box needs, so its chips stay live in Create', () => {
+    const shot = { 'environment.location': 'Pristine white studio', 'lighting.source': 'Soft window light from left' };
+    const set = buildSet({ subject: 'Gold perfume bottle', lookPhrase: 'dramatic and theatrical', shot, vary: 'camera.lens', count: 4, kind: 'image' });
+    for (const item of set) {
+      expect(item.prompt.startsWith(item.sentence)).toBe(true);
+      expect(item.sentence).not.toContain('dramatic and theatrical');
+      expect(item.answers['camera.lens']).toBe(item.label);
+      // Every answer is findable in the sentence: that is what keeps a chip filled.
+      expect(Object.keys(liveAnswers(item.sentence, item.answers)).sort()).toEqual(Object.keys(item.answers).sort());
+    }
+  });
 });

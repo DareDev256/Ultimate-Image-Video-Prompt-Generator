@@ -21,6 +21,8 @@ export interface StudioResult {
   look?: string;
   title?: string;
   by?: { name: string; url: string };
+  /** What was in the box when this take was written, so Reuse brings back the chips and the look, not flat text. */
+  box?: { text: string; answers: Record<string, string>; lookId?: string };
   /** The Factory set this take came from, so the wall can keep the set together. */
   set?: { id: string; name: string };
   startedAt?: number;
