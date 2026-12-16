@@ -1,0 +1,431 @@
+{
+  "_note": "The studio home: which pictures from the repo become tiles, grouped by the job they do. ids starting gen- are swipe-feed cards (already checked for likeness and held images); look- ids are the 30 curated looks. Titles are ours and say what you get. The prompt, picture and credit are joined on the server (src/lib/server/studio-apps.ts).",
+  "jobs": [
+    {
+      "id": "product",
+      "label": "Product ad",
+      "line": "A product shot ready for a listing or a story.",
+      "items": [
+        {
+          "id": "gen-096",
+          "title": "Dark bottle in smoke"
+        },
+        {
+          "id": "gen-079",
+          "title": "Dessert ad with a pour"
+        },
+        {
+          "id": "gen-101",
+          "title": "Skincare on stone"
+        },
+        {
+          "id": "gen-090",
+          "title": "Coffee splash"
+        },
+        {
+          "id": "gen-092",
+          "title": "Watch campaign board"
+        },
+        {
+          "id": "gen-103",
+          "title": "Can in a winter window"
+        },
+        {
+          "id": "gen-097",
+          "title": "Splash can ad"
+        },
+        {
+          "id": "gen-087",
+          "title": "Floating ingredients"
+        },
+        {
+          "id": "gen-095",
+          "title": "Pouch on a counter"
+        },
+        {
+          "id": "gen-099",
+          "title": "Exploded product view"
+        },
+        {
+          "id": "gen-104",
+          "title": "Greenhouse product line"
+        }
+      ]
+    },
+    {
+      "id": "character",
+      "label": "Character",
+      "line": "One character you can keep the same across shots.",
+      "items": [
+        {
+          "id": "gen-063",
+          "title": "Expression sheet"
+        },
+        {
+          "id": "look-23",
+          "title": "Afrofuturist queen"
+        },
+        {
+          "id": "gen-083",
+          "title": "Four poses, one character"
+        },
+        {
+          "id": "look-24",
+          "title": "Anime hero"
+        },
+        {
+          "id": "look-28",
+          "title": "Neon ronin"
+        },
+        {
+          "id": "gen-105",
+          "title": "2000s cartoon character"
+        },
+        {
+          "id": "look-19",
+          "title": "Steampunk inventor"
+        },
+        {
+          "id": "gen-111",
+          "title": "Felt miniature character"
+        }
+      ]
+    },
+    {
+      "id": "move",
+      "label": "Camera move",
+      "line": "A video prompt built around one clear move. The tile does the move.",
+      "items": [
+        {
+          "id": "look-09",
+          "title": "Slow push in",
+          "move": "Slow push in toward subject"
+        },
+        {
+          "id": "look-12",
+          "title": "Pan left to right",
+          "move": "Pan left to right"
+        },
+        {
+          "id": "look-11",
+          "title": "Orbit",
+          "move": "Orbit around subject"
+        },
+        {
+          "id": "look-07",
+          "title": "Rise and reveal",
+          "move": "Drone rise and reveal"
+        },
+        {
+          "id": "look-13",
+          "title": "Pull back",
+          "move": "Pull back to reveal scene"
+        },
+        {
+          "id": "look-16",
+          "title": "Tracking shot",
+          "move": "Tracking shot following movement"
+        },
+        {
+          "id": "look-02",
+          "title": "Handheld",
+          "move": "Handheld, subtle shake"
+        }
+      ]
+    },
+    {
+      "id": "thumbnail",
+      "label": "Thumbnail",
+      "line": "A frame that reads at the size of a thumb.",
+      "items": [
+        {
+          "id": "gen-064",
+          "title": "Giant kitten in a city"
+        },
+        {
+          "id": "gen-060",
+          "title": "3D hook image"
+        },
+        {
+          "id": "gen-066",
+          "title": "Comic panels"
+        },
+        {
+          "id": "gen-052",
+          "title": "Gamer portrait"
+        },
+        {
+          "id": "gen-049",
+          "title": "Pop-up book title"
+        }
+      ]
+    },
+    {
+      "id": "look",
+      "label": "Look",
+      "line": "Thirty looks. Each fills subject, place, light, lens and colour.",
+      "items": [
+        {
+          "id": "look-01",
+          "title": "Neon Noir"
+        },
+        {
+          "id": "look-06",
+          "title": "Vintage Hollywood"
+        },
+        {
+          "id": "look-03",
+          "title": "Golden Hour Ethereal"
+        },
+        {
+          "id": "look-20",
+          "title": "Urban Graffiti Queen"
+        },
+        {
+          "id": "look-04",
+          "title": "Brutalist Fashion"
+        },
+        {
+          "id": "look-14",
+          "title": "Synthwave Retro"
+        },
+        {
+          "id": "look-25",
+          "title": "Jazz Age Singer"
+        },
+        {
+          "id": "look-05",
+          "title": "Intimate Snapshot"
+        },
+        {
+          "id": "look-18",
+          "title": "Bioluminescent Depths"
+        },
+        {
+          "id": "look-22",
+          "title": "Bollywood Goddess"
+        },
+        {
+          "id": "look-08",
+          "title": "Avant-Garde Editorial"
+        },
+        {
+          "id": "look-21",
+          "title": "Nordic Shaman"
+        },
+        {
+          "id": "look-10",
+          "title": "Zen Stillness"
+        },
+        {
+          "id": "look-26",
+          "title": "Solarpunk Farmer"
+        },
+        {
+          "id": "look-15",
+          "title": "Victorian Gothic"
+        },
+        {
+          "id": "look-27",
+          "title": "Roman Gladiator"
+        },
+        {
+          "id": "look-17",
+          "title": "Cozy Bookshop"
+        },
+        {
+          "id": "look-29",
+          "title": "Art Nouveau Muse"
+        },
+        {
+          "id": "look-30",
+          "title": "Magical Realism Cafe"
+        }
+      ]
+    },
+    {
+      "id": "photo",
+      "label": "Photo",
+      "line": "Pictures that read as taken, not generated.",
+      "items": [
+        {
+          "id": "gen-057",
+          "title": "Train window view"
+        },
+        {
+          "id": "gen-029",
+          "title": "Street cafe portrait"
+        },
+        {
+          "id": "gen-012",
+          "title": "2005 compact camera snapshot"
+        },
+        {
+          "id": "gen-056",
+          "title": "Cinema lobby at night"
+        }
+      ]
+    },
+    {
+      "id": "layout",
+      "label": "Poster and layout",
+      "line": "Pages with words, panels and labels in the right place.",
+      "items": [
+        {
+          "id": "gen-039",
+          "title": "Labelled exploded food"
+        },
+        {
+          "id": "gen-010",
+          "title": "Ukiyo-e scene"
+        },
+        {
+          "id": "gen-070",
+          "title": "Comic book panel"
+        },
+        {
+          "id": "gen-005",
+          "title": "Vintage patent page"
+        },
+        {
+          "id": "gen-036",
+          "title": "Invention sheet"
+        },
+        {
+          "id": "gen-003",
+          "title": "Watercolour map"
+        },
+        {
+          "id": "gen-037",
+          "title": "Craft process board"
+        },
+        {
+          "id": "gen-006",
+          "title": "Chalkboard news"
+        }
+      ]
+    },
+    {
+      "id": "miniature",
+      "label": "Miniature",
+      "line": "Small worlds on a table.",
+      "items": [
+        {
+          "id": "gen-112",
+          "title": "Isometric DJ set"
+        },
+        {
+          "id": "gen-041",
+          "title": "Miniature world on a desk"
+        },
+        {
+          "id": "gen-040",
+          "title": "Architecture model"
+        },
+        {
+          "id": "gen-038",
+          "title": "Four dioramas"
+        },
+        {
+          "id": "gen-108",
+          "title": "Exhibition model"
+        }
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "id": "product",
+      "title": "Product ad set",
+      "line": "One product, four lights",
+      "art": "gen-097",
+      "kind": "image",
+      "shape": "4:5",
+      "subject": "Matte black sneaker on ice",
+      "picks": [
+        "Matte black sneaker on ice",
+        "Gold perfume bottle in smoke",
+        "Tall pint of craft beer"
+      ],
+      "look": "look-08",
+      "shot": {
+        "environment.location": "Pristine white studio",
+        "lighting.source": "Large softbox from 45 degrees",
+        "camera.lens": "Macro extreme detail",
+        "color.grade": "Vibrant and oversaturated"
+      },
+      "vary": "lighting.source",
+      "count": 4
+    },
+    {
+      "id": "character",
+      "title": "Character in six places",
+      "line": "Same face, six locations",
+      "art": "look-28",
+      "kind": "image",
+      "shape": "3:2",
+      "subject": "Hooded samurai with a glowing red visor and a katana",
+      "picks": [
+        "Hooded samurai with a glowing red visor and a katana",
+        "Muscular woman with shaved head and geometric tattoos",
+        "Elderly Japanese woman with silver hair pulled back, warm smile lines"
+      ],
+      "look": "look-28",
+      "shot": {
+        "environment.location": "Neon-lit Tokyo alley at night",
+        "lighting.source": "Neon signs providing colored light",
+        "camera.lens": "35mm documentary",
+        "color.grade": "Cool blue undertones throughout"
+      },
+      "vary": "environment.location",
+      "count": 6
+    },
+    {
+      "id": "thumbnail",
+      "title": "Thumbnail in four colours",
+      "line": "One frame, four grades",
+      "art": "gen-052",
+      "kind": "image",
+      "shape": "16:9",
+      "subject": "Streamer mid-shout, headset on, lit by the monitor",
+      "picks": [
+        "Streamer mid-shout, headset on, lit by the monitor",
+        "Chef plating under heat lamps, steam rising",
+        "Boxer in the corner between rounds"
+      ],
+      "look": "look-16",
+      "shot": {
+        "environment.location": "Brutalist concrete architecture",
+        "lighting.source": "Single bare strobe, hard light",
+        "camera.lens": "85mm portrait",
+        "color.grade": "Warm orange and teal blockbuster"
+      },
+      "vary": "color.grade",
+      "count": 4
+    },
+    {
+      "id": "moves",
+      "title": "One shot, six camera moves",
+      "line": "A video set for Veo, Kling or Seedance",
+      "art": "look-12",
+      "kind": "video",
+      "shape": "16:9",
+      "subject": "Weathered man in an indigo turban, camels behind him",
+      "picks": [
+        "Weathered man in an indigo turban, camels behind him",
+        "Skater dropping into an empty pool",
+        "Dancer alone on a rooftop at dusk"
+      ],
+      "look": "look-12",
+      "shot": {
+        "environment.location": "Open desert at the edge of a dune field",
+        "lighting.source": "Golden hour sun from behind",
+        "camera.lens": "24mm wide",
+        "motion.camera": "Slow push in toward subject",
+        "color.grade": "Film emulation, Kodak Portra warm"
+      },
+      "vary": "motion.camera",
+      "count": 6
+    }
+  ]
+}

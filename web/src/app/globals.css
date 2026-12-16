@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800;900&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&display=swap');
 @import "tailwindcss";
 
 /* ═══════════════════════════════════════════════════════════════
@@ -56,10 +55,10 @@
   --color-border-glow: var(--accent-halo);
 
   /* Type stack */
-  --font-display: 'Inter Tight', 'Neue Haas Grotesk Display', system-ui, sans-serif;
-  --font-body: 'Inter', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', 'SF Mono', ui-monospace, monospace;
-  --font-serif: 'Cormorant Garamond', 'Iowan Old Style', Georgia, serif;
+  --font-display: var(--font-inter-tight), 'Inter Tight', 'Neue Haas Grotesk Display', system-ui, sans-serif;
+  --font-body: var(--font-inter), 'Inter', system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), 'JetBrains Mono', 'SF Mono', ui-monospace, monospace;
+  --font-serif: 'Iowan Old Style', Georgia, serif;
 
   /* Timing */
   --transition-fast: 150ms;

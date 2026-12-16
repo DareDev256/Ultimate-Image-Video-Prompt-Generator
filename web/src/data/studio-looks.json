@@ -1,0 +1,482 @@
+[
+  {
+    "id": "look-01",
+    "name": "Neon Noir",
+    "kind": "Fashion Editorial",
+    "image": "/showcase/01-neon-noir.png",
+    "w": 1024,
+    "h": 681,
+    "phrase": "harsh contrast, deep shadows, visible high ISO grain from low-light, in the style of Helmut Newton powerful women",
+    "answers": {
+      "subject.description": "Striking Black woman, early 20s, rich dark skin with golden undertones",
+      "environment.location": "Neon-lit Tokyo alley at night",
+      "lighting.source": "Neon signs providing colored light",
+      "camera.lens": "85mm portrait",
+      "color.grade": "Warm orange and teal blockbuster"
+    }
+  },
+  {
+    "id": "look-02",
+    "name": "Subway Documentary",
+    "kind": "Street Photography",
+    "image": "/showcase/02-subway-documentary.png",
+    "w": 971,
+    "h": 1024,
+    "phrase": "flat and even, shadowless, Kodak Tri-X chunky grain, in the style of Bruce Davidson subway documentation",
+    "answers": {
+      "subject.description": "Weathered man in his 50s, salt-and-pepper beard, deep-set eyes",
+      "environment.location": "Grimy NYC subway car interior",
+      "lighting.source": "Harsh built-in camera flash, direct and unmodified",
+      "camera.lens": "35mm documentary",
+      "color.grade": "Flash-blown with green-yellow fluorescent falloff"
+    }
+  },
+  {
+    "id": "look-03",
+    "name": "Golden Hour Ethereal",
+    "kind": "Dreamy Portrait",
+    "image": "/showcase/03-golden-hour-ethereal.png",
+    "w": 1024,
+    "h": 1024,
+    "phrase": "rim light outlining figure, smooth medium format grain, in the style of Wolfgang Tillmans casual beauty",
+    "answers": {
+      "subject.description": "Androgynous model with sharp cheekbones and platinum buzzcut",
+      "environment.location": "Overgrown garden, wildflowers everywhere",
+      "lighting.source": "Golden hour sun from behind",
+      "camera.lens": "135mm telephoto",
+      "color.grade": "Film emulation, Kodak Portra warm"
+    }
+  },
+  {
+    "id": "look-04",
+    "name": "Brutalist Fashion",
+    "kind": "Minimalist",
+    "image": "/showcase/04-brutalist-fashion.png",
+    "w": 1024,
+    "h": 684,
+    "phrase": "dramatic chiaroscuro, clean digital, no grain, in the style of Viviane Sassen bold colors and shadows",
+    "answers": {
+      "subject.description": "Muscular woman with shaved head and geometric tattoos",
+      "environment.location": "Brutalist concrete architecture",
+      "lighting.source": "Single bare strobe, hard light",
+      "camera.lens": "24mm wide",
+      "color.grade": "Desaturated, almost monochrome"
+    }
+  },
+  {
+    "id": "look-05",
+    "name": "Intimate Snapshot",
+    "kind": "Candid Portrait",
+    "image": "/showcase/05-intimate-snapshot.png",
+    "w": 1024,
+    "h": 1024,
+    "phrase": "soft gradual falloff, color film grain, multi-colored specks, in the style of Nan Goldin intimate snapshot",
+    "answers": {
+      "subject.description": "Freckled redhead teenager with oversized vintage glasses",
+      "environment.location": "Sun-drenched California beach",
+      "lighting.source": "Overhead sun at noon",
+      "camera.lens": "50mm standard",
+      "color.grade": "Vibrant and oversaturated"
+    }
+  },
+  {
+    "id": "look-06",
+    "name": "Vintage Hollywood",
+    "kind": "Classic Glamour",
+    "image": "/showcase/06-vintage-hollywood.png",
+    "w": 818,
+    "h": 1024,
+    "phrase": "glamorous with gentle shadows, fine silver halide grain, in the style of George Hurrell Hollywood portraits",
+    "answers": {
+      "subject.description": "Elegant woman in her 30s with classic bone structure and porcelain skin",
+      "environment.location": "Art deco hotel lobby with marble columns",
+      "lighting.source": "Soft key light from above with fill",
+      "camera.lens": "85mm portrait with soft focus",
+      "color.grade": "Warm sepia undertones, classic Hollywood"
+    }
+  },
+  {
+    "id": "look-07",
+    "name": "Wilderness Soul",
+    "kind": "Environmental Portrait",
+    "image": "/showcase/07-wilderness-soul.png",
+    "w": 1024,
+    "h": 702,
+    "phrase": "ethereal and spiritual, medium format film grain, in the style of Jimmy Chin adventure photography",
+    "answers": {
+      "subject.description": "Weather-beaten man in his 40s with grey-streaked beard and sun-creased eyes",
+      "environment.location": "Alpine meadow with snow-capped peaks behind",
+      "lighting.source": "Soft dawn light breaking through clouds",
+      "camera.lens": "35mm to capture landscape context",
+      "color.grade": "Cool blues and greens with warm skin"
+    }
+  },
+  {
+    "id": "look-08",
+    "name": "Avant-Garde Editorial",
+    "kind": "High Fashion",
+    "image": "/showcase/08-avant-garde-editorial.png",
+    "w": 1024,
+    "h": 1024,
+    "phrase": "dramatic and theatrical, clean digital with razor sharpness, in the style of Nick Knight experimental fashion",
+    "answers": {
+      "subject.description": "Androgynous model with sharp angular features and shaved eyebrows",
+      "environment.location": "Stark white infinity cove studio",
+      "lighting.source": "Multiple colored gels creating harsh shadows",
+      "camera.lens": "50mm with slight distortion at edges",
+      "color.grade": "High contrast with saturated color pops"
+    }
+  },
+  {
+    "id": "look-09",
+    "name": "Noir Detective",
+    "kind": "Cinematic",
+    "image": "/showcase/09-noir-detective.png",
+    "w": 1024,
+    "h": 574,
+    "phrase": "high contrast chiaroscuro, heavy noir grain, pushed processing, in the style of Film noir cinematography, Double Indemnity",
+    "answers": {
+      "subject.description": "World-weary detective in his 50s, heavy-lidded eyes and cigarette-roughened face",
+      "environment.location": "Rain-soaked alley with fire escapes and steam vents",
+      "lighting.source": "Single streetlamp creating venetian blind shadows",
+      "camera.lens": "40mm classic cinema",
+      "color.grade": "Pure black and white with deep blacks"
+    }
+  },
+  {
+    "id": "look-10",
+    "name": "Zen Stillness",
+    "kind": "Wellness Portrait",
+    "image": "/showcase/10-zen-stillness.png",
+    "w": 681,
+    "h": 1024,
+    "phrase": "gentle and meditative, subtle organic film texture, in the style of Hiroshi Sugimoto contemplative works",
+    "answers": {
+      "subject.description": "Serene Asian woman in her 40s with natural grey streaks in long black hair",
+      "environment.location": "Japanese minimalist room with shoji screens",
+      "lighting.source": "Soft diffused daylight through paper screens",
+      "camera.lens": "90mm medium telephoto",
+      "color.grade": "Muted earth tones, wabi-sabi aesthetic"
+    }
+  },
+  {
+    "id": "look-11",
+    "name": "Cyberpunk Vendor",
+    "kind": "Sci-Fi Portrait",
+    "image": "/showcase/11-cyberpunk-vendor.png",
+    "w": 2752,
+    "h": 1536,
+    "phrase": "atmospheric and cinematic, digital noise, high ISO look, in the style of Blade Runner, Ghost in the Shell",
+    "answers": {
+      "subject.description": "Southeast Asian woman in her 30s with cybernetic augments",
+      "environment.location": "Neon-lit food cart in rain-slicked alley",
+      "lighting.source": "Neon signs and food cart glow",
+      "camera.lens": "35mm wide",
+      "color.grade": "Cyan and magenta dominant, Blade Runner"
+    }
+  },
+  {
+    "id": "look-12",
+    "name": "Desert Wanderer",
+    "kind": "Documentary Portrait",
+    "image": "/showcase/12-desert-wanderer.png",
+    "w": 2528,
+    "h": 1696,
+    "phrase": "ethereal and epic, medium format texture, in the style of Steve McCurry, National Geographic",
+    "answers": {
+      "subject.description": "Tuareg man in his 50s with weathered sun-darkened skin",
+      "environment.location": "Saharan desert during sandstorm",
+      "lighting.source": "Golden hour filtering through dust",
+      "camera.lens": "85mm portrait",
+      "color.grade": "Warm golds and deep blues"
+    }
+  },
+  {
+    "id": "look-13",
+    "name": "Underwater Dream",
+    "kind": "Fantasy Editorial",
+    "image": "/showcase/13-underwater-dream.png",
+    "w": 1856,
+    "h": 2304,
+    "phrase": "dreamlike and heavenly, clean and sharp, in the style of Tim Walker, Zena Holloway",
+    "answers": {
+      "subject.description": "Ethereal model with flowing red hair suspended in water",
+      "environment.location": "Crystal clear turquoise water",
+      "lighting.source": "Sunlight filtering through water surface",
+      "camera.lens": "Wide angle underwater housing",
+      "color.grade": "Turquoise and white, high key"
+    }
+  },
+  {
+    "id": "look-14",
+    "name": "Synthwave Retro",
+    "kind": "Retro Aesthetic",
+    "image": "/showcase/14-synthwave-retro.png",
+    "w": 2752,
+    "h": 1536,
+    "phrase": "nostalgic and stylized, VHS texture overlay, in the style of Miami Vice, Outrun aesthetic",
+    "answers": {
+      "subject.description": "Young man with mullet and aviator sunglasses",
+      "environment.location": "Palm trees and grid horizon",
+      "lighting.source": "Neon pink and cyan lighting",
+      "camera.lens": "50mm standard",
+      "color.grade": "Saturated pink, cyan, purple"
+    }
+  },
+  {
+    "id": "look-15",
+    "name": "Victorian Gothic",
+    "kind": "Period Drama",
+    "image": "/showcase/15-victorian-gothic.png",
+    "w": 1856,
+    "h": 2304,
+    "phrase": "moody and dramatic, daguerreotype aesthetic, in the style of Tim Burton, Crimson Peak",
+    "answers": {
+      "subject.description": "Pale aristocratic woman with raven black hair in elaborate updo",
+      "environment.location": "Candlelit Victorian manor",
+      "lighting.source": "Candelabra creating chiaroscuro",
+      "camera.lens": "85mm with soft edges",
+      "color.grade": "Desaturated with warm candlelight"
+    }
+  },
+  {
+    "id": "look-16",
+    "name": "Sports Action",
+    "kind": "Sports Photography",
+    "image": "/showcase/16-sports-action.png",
+    "w": 2528,
+    "h": 1696,
+    "phrase": "dramatic and high contrast, clean digital, razor sharp, in the style of Sports Illustrated cover",
+    "answers": {
+      "subject.description": "Professional basketball player mid-dunk",
+      "environment.location": "Basketball arena",
+      "lighting.source": "Arena lights creating rim light",
+      "camera.lens": "70-200mm telephoto",
+      "color.grade": "High contrast, saturated"
+    }
+  },
+  {
+    "id": "look-17",
+    "name": "Cozy Bookshop",
+    "kind": "Lifestyle Portrait",
+    "image": "/showcase/17-cozy-bookshop.png",
+    "w": 2400,
+    "h": 1792,
+    "phrase": "warm and inviting, subtle film texture, in the style of Wes Anderson warmth",
+    "answers": {
+      "subject.description": "Elderly bookshop owner with round spectacles",
+      "environment.location": "Vintage bookshop with towering shelves",
+      "lighting.source": "Afternoon light through dusty window",
+      "camera.lens": "50mm standard",
+      "color.grade": "Warm amber tones throughout"
+    }
+  },
+  {
+    "id": "look-18",
+    "name": "Bioluminescent Depths",
+    "kind": "Underwater Fantasy",
+    "image": "/showcase/18-bioluminescent-depths.png",
+    "w": 1024,
+    "h": 1024,
+    "phrase": "dreamlike and otherworldly, clean with subtle noise, in the style of James Cameron deep sea",
+    "answers": {
+      "subject.description": "Mystical deep-sea diver in vintage brass helmet",
+      "environment.location": "Abyssal ocean depths",
+      "lighting.source": "Bioluminescent creatures providing ethereal glow",
+      "camera.lens": "Underwater housing, wide angle",
+      "color.grade": "Deep navy and electric blue"
+    }
+  },
+  {
+    "id": "look-19",
+    "name": "Steampunk Inventor",
+    "kind": "Victorian Sci-Fi",
+    "image": "/showcase/19-steampunk-inventor.png",
+    "w": 1024,
+    "h": 1024,
+    "phrase": "dramatic shadows, warm highlights, vintage daguerreotype texture, in the style of Jules Verne, Wild Wild West",
+    "answers": {
+      "subject.description": "Eccentric Victorian inventor with wild hair",
+      "environment.location": "Cluttered workshop with brass machinery",
+      "lighting.source": "Warm amber gas lamps",
+      "camera.lens": "50mm with shallow depth",
+      "color.grade": "Sepia and bronze with golden highlights"
+    }
+  },
+  {
+    "id": "look-20",
+    "name": "Urban Graffiti Queen",
+    "kind": "Street Art Portrait",
+    "image": "/showcase/20-urban-graffiti-queen.png",
+    "w": 1024,
+    "h": 1024,
+    "phrase": "dramatic and gritty, gritty urban texture, in the style of Banksy meets fine art",
+    "answers": {
+      "subject.description": "Confident street artist with paint-covered hands",
+      "environment.location": "Concrete wall with massive colorful mural",
+      "lighting.source": "Evening golden hour side light",
+      "camera.lens": "24mm wide",
+      "color.grade": "Neon pink, electric blue, acid green"
+    }
+  },
+  {
+    "id": "look-21",
+    "name": "Nordic Shaman",
+    "kind": "Mystical Portrait",
+    "image": "/showcase/21-nordic-shaman.png",
+    "w": 1024,
+    "h": 1024,
+    "phrase": "ethereal and mystical, long exposure smoothness, in the style of National Geographic meets fantasy",
+    "answers": {
+      "subject.description": "Nordic shaman with weathered wise face",
+      "environment.location": "Snow-covered ancient forest",
+      "lighting.source": "Aurora casting green and purple light on snow",
+      "camera.lens": "35mm capturing aurora",
+      "color.grade": "Cool blue and silver with aurora accents"
+    }
+  },
+  {
+    "id": "look-22",
+    "name": "Bollywood Goddess",
+    "kind": "Indian Cinema",
+    "image": "/showcase/22-bollywood-goddess.png",
+    "w": 1024,
+    "h": 1024,
+    "phrase": "warm and dreamy, clean with soft glow, in the style of Classic Bollywood glamour",
+    "answers": {
+      "subject.description": "Beautiful Indian bride with classical features",
+      "environment.location": "Ornate palace interior",
+      "lighting.source": "Soft romantic with fairy light bokeh",
+      "camera.lens": "85mm portrait with bokeh",
+      "color.grade": "Ruby red, emerald green, rich gold"
+    }
+  },
+  {
+    "id": "look-23",
+    "name": "Afrofuturist Queen",
+    "kind": "Sci-Fi Royalty",
+    "image": "/showcase/23-afrofuturist-queen.png",
+    "w": 1024,
+    "h": 1024,
+    "phrase": "powerful and otherworldly, clean futuristic, in the style of Black Panther, African mythology",
+    "answers": {
+      "subject.description": "Regal African queen with elaborate natural hair",
+      "environment.location": "Futuristic palace blending tech and African art",
+      "lighting.source": "Dramatic rim light with tech glow",
+      "camera.lens": "50mm with dramatic perspective",
+      "color.grade": "Purple, gold, electric blue"
+    }
+  },
+  {
+    "id": "look-24",
+    "name": "Anime Hero",
+    "kind": "Japanese Animation",
+    "image": "/showcase/24-anime-hero.png",
+    "w": 1024,
+    "h": 1024,
+    "phrase": "epic and inspiring, clean cel animation, in the style of Studio Ghibli meets shonen anime",
+    "answers": {
+      "subject.description": "Anime protagonist with spiky hair and determined eyes",
+      "environment.location": "Rooftop overlooking Japanese city",
+      "lighting.source": "Dramatic backlight from setting sun",
+      "camera.lens": "Wide capturing full figure and sky",
+      "color.grade": "Orange, pink, purple sunset gradient"
+    }
+  },
+  {
+    "id": "look-25",
+    "name": "Jazz Age Singer",
+    "kind": "1920s Glamour",
+    "image": "/showcase/25-jazz-age-singer.png",
+    "w": 1024,
+    "h": 1024,
+    "phrase": "intimate and atmospheric, heavy vintage film grain, in the style of Josephine Baker, Harlem Renaissance",
+    "answers": {
+      "subject.description": "Glamorous jazz singer with finger-wave hair",
+      "environment.location": "Smoky 1920s speakeasy",
+      "lighting.source": "Warm amber spotlight through smoke",
+      "camera.lens": "50mm classic portrait",
+      "color.grade": "Sepia and gold with red accents"
+    }
+  },
+  {
+    "id": "look-26",
+    "name": "Solarpunk Farmer",
+    "kind": "Utopian Future",
+    "image": "/showcase/26-solarpunk-farmer.png",
+    "w": 1024,
+    "h": 1024,
+    "phrase": "warm and hopeful, clean and bright, in the style of Studio Ghibli ecology",
+    "answers": {
+      "subject.description": "Young diverse farmer with kind face",
+      "environment.location": "Rooftop garden in solarpunk city",
+      "lighting.source": "Optimistic golden hour sunlight",
+      "camera.lens": "35mm capturing city context",
+      "color.grade": "Vibrant greens, warm wood, clean white"
+    }
+  },
+  {
+    "id": "look-27",
+    "name": "Roman Gladiator",
+    "kind": "Historical Epic",
+    "image": "/showcase/27-roman-gladiator.png",
+    "w": 1024,
+    "h": 1024,
+    "phrase": "dramatic harsh shadows, cinematic epic texture, in the style of Gladiator, classical paintings",
+    "answers": {
+      "subject.description": "Battle-worn gladiator with muscular physique",
+      "environment.location": "Roman Colosseum arena",
+      "lighting.source": "Harsh Mediterranean afternoon sun",
+      "camera.lens": "35mm capturing arena scale",
+      "color.grade": "Terracotta, bronze, dusty gold"
+    }
+  },
+  {
+    "id": "look-28",
+    "name": "Neon Ronin",
+    "kind": "Cyberpunk Samurai",
+    "image": "/showcase/28-neon-ronin.png",
+    "w": 1024,
+    "h": 1024,
+    "phrase": "moody and atmospheric, digital rain texture, in the style of Blade Runner meets feudal Japan",
+    "answers": {
+      "subject.description": "Cyberpunk ronin with cybernetic enhancements",
+      "environment.location": "Rain-soaked Neo-Tokyo alley",
+      "lighting.source": "Pink and cyan neon reflections",
+      "camera.lens": "35mm with rain effects",
+      "color.grade": "Pink, cyan, deep purple"
+    }
+  },
+  {
+    "id": "look-29",
+    "name": "Art Nouveau Muse",
+    "kind": "Vintage Illustration",
+    "image": "/showcase/29-art-nouveau-muse.png",
+    "w": 1024,
+    "h": 1024,
+    "phrase": "flat and decorative, lithograph print texture, in the style of Alphonse Mucha posters",
+    "answers": {
+      "subject.description": "Elegant woman with flowing hair and peaceful expression",
+      "environment.location": "Within ornate Art Nouveau decorative frame",
+      "lighting.source": "Soft even illustration lighting",
+      "camera.lens": "Flat illustrative perspective",
+      "color.grade": "Dusty rose, sage green, gold, cream"
+    }
+  },
+  {
+    "id": "look-30",
+    "name": "Magical Realism Cafe",
+    "kind": "Surrealist Scene",
+    "image": "/showcase/30-magical-realism-cafe.png",
+    "w": 1024,
+    "h": 1024,
+    "phrase": "cozy yet surreal, soft painterly texture, in the style of Remedios Varo, Gabriel Garcia Marquez",
+    "answers": {
+      "subject.description": "Woman calmly reading newspaper amid magic",
+      "environment.location": "Cozy cafe interior",
+      "lighting.source": "Warm cafe interior with dreamlike quality",
+      "camera.lens": "50mm standard with soft edges",
+      "color.grade": "Muted vintage with pops of wonder"
+    }
+  }
+]
