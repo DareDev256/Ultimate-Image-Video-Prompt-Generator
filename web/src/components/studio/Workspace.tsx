@@ -550,6 +550,80 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
             />
           </section>
         )}
+        {loaded && !picked && final && (results.length === 0 || draft.credit?.image) && (
+          <section className="st-stage st-ready" aria-label="In the box">
+            {draft.credit?.image && draft.credit.w && draft.credit.h && (
+              <div className="st-stage-view" style={{ '--r': (draft.credit.w / draft.credit.h).toFixed(3) } as CSSProperties}>
+                <div className="st-stage-frame">
+                  <Image
+                    className="st-res-media"
+                    src={draft.credit.image}
+                    alt=""
+                    width={draft.credit.w}
+                    height={draft.credit.h}
+                    sizes="(max-width: 767px) 92vw, 640px"
+                    priority
+                  />
+                  <span className="st-res-tag">Reference</span>
+                </div>
+              </div>
+            )}
+            <div className="st-ready-side">
+              <p className="st-label">{draft.credit?.image ? 'Reference' : 'In the box'}</p>
+              <h2>{draft.credit?.title ?? 'Your shot'} is in the box.</h2>
+              {draft.credit?.by && draft.credit.byUrl && (
+                <p className="st-ready-by">
+                  Prompt by{' '}
+                  <a href={draft.credit.byUrl} target="_blank" rel="noopener noreferrer">
+                    {draft.credit.by}
+                  </a>
+                </p>
+              )}
+              <p>
+                {canMake ? 'Make yours' : 'Copy the prompt'}, or change it first:{' '}
+                {Object.keys(live).length > 0 ? 'the chips swap one part at a time' : 'edit the words, or add a part with a chip'}.
+                It scores {score.total} of 30{score.total < 12 ? ': press the score on the box to see what is missing' : ''}.
+              </p>
+              <div className="st-detail-actions">
+                <button type="button" className="st-btn st-btn-go" onClick={() => commit(canMake)}>
+                  {canMake ? 'Make yours' : 'Copy the prompt'}
+                </button>
+                {canMake && (
+                  <button type="button" className="st-btn" onClick={() => commit(false)}>
+                    Copy the prompt
+                  </button>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
+        {loaded && results.length === 0 && !final && !fetching && (
+          <div className="st-empty">
+            <h2>Write a shot in the box, or start from a finished one.</h2>
+            <p>
+              Each prompt you copy or make lands here as a take, newest first. Nothing leaves this browser until you
+              press Make.
+            </p>
+            <p className="st-label">Starters</p>
+            <div className="st-wall is-small">
+              {starters.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className="st-tile"
+                  style={{ '--r': (t.w / t.h).toFixed(3) } as CSSProperties}
+                  onClick={() => loadApp(t.id)}
+                  aria-label={`Start from ${t.title}`}
+                >
+                  <Image src={t.image} alt="" width={t.w} height={t.h} sizes="(max-width: 767px) 40vw, 220px" />
+                  <span className="st-tile-cap">
+                    <span className="st-tile-name">{t.title}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {loaded && picked && strip.length > 1 && (
           <section className={`st-under${inSet ? ' is-set' : ''}`} aria-label={inSet ? `Set: ${picked.set?.name}` : 'All takes'}>
             <header className="st-run-head">
@@ -585,6 +659,7 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
                     selected={r.id === selected}
                     landed={false}
                     bare={!!inSet}
+                    plain
                     onSelect={() => pick(r.id)}
                     onReuse={() => reuse(r)}
                     onCopy={async () => say((await copyText(r.prompt)) ? 'Copied' : 'Could not copy')}
@@ -651,6 +726,11 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
         <div className="st-zoom" role="dialog" aria-modal="true" aria-label={`${take(picked.n)} full size`} onClick={() => setZoom(false)}>
           {/* eslint-disable-next-line @next/next/no-img-element -- data URL result */}
           <img src={picked.media} alt={picked.prompt.slice(0, 120)} />
+          <p className="st-zoom-cap">
+            {take(picked.n)}
+            {picked.title ? ` · ${picked.title}` : ''}
+            {strip.length > 1 && <span> · ← → to step</span>}
+          </p>
           <button type="button" className="st-btn st-zoom-close" autoFocus onClick={() => setZoom(false)}>
             Close
           </button>
@@ -973,6 +1053,7 @@ function ResultTile({
   onCopy,
   onMake,
   bare,
+  plain,
 }: {
   r: StudioResult;
   now: number;
@@ -980,6 +1061,8 @@ function ResultTile({
   landed: boolean;
   /** In a set row the label sits under the picture, not on it. */
   bare?: boolean;
+  /** In the all-takes row every tile is named by its take number. */
+  plain?: boolean;
   onSelect: () => void;
   onReuse: () => void;
   onCopy: () => void;
@@ -1006,7 +1089,7 @@ function ResultTile({
             // eslint-disable-next-line @next/next/no-img-element -- a data URL from the generate route; nothing for the optimizer to do
             <img className="st-res-media" src={r.media} alt="" />
           )}
-          {!bare && <span className="st-res-tag">{r.set && r.title ? r.title : take(r.n)}</span>}
+          {!bare && <span className="st-res-tag">{r.set && r.title && !plain ? r.title : take(r.n)}</span>}
         </>
       ) : (
         <span className="st-slate">
