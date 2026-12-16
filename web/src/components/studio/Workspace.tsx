@@ -101,6 +101,9 @@ function plainWords(words: string[]): string[] {
   return words.filter((w) => !words.some((o) => o !== w && o.length > w.length && o.includes(w)));
 }
 
+/** The clock, read only from event handlers. */
+const stamp = () => new Date().getTime();
+
 const take = (n: number) => `Take ${String(n).padStart(2, '0')}`;
 
 export function Workspace({ looks, starters }: { looks: LookLite[]; starters: StudioTile[] }) {
@@ -287,7 +290,7 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
     const { n: _n, status: _s, at: _a, media: _m, error: _e, startedAt: _t, set: _set, ...rest } = r;
     void [_n, _s, _a, _m, _e, _t, _set];
     const item: NewResult = { ...rest, id };
-    dispatch({ type: 'add', items: [item], now: Date.now() });
+    dispatch({ type: 'add', items: [item], now: stamp() });
     pick(id);
     runMake(item);
   };
@@ -377,7 +380,7 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
       box: { text: draft.text, answers: draft.answers, lookId: draft.lookId },
     };
     const n = results.reduce((max, r) => Math.max(max, r.n), 0) + 1;
-    dispatch({ type: 'add', items: [item], now: Date.now() });
+    dispatch({ type: 'add', items: [item], now: stamp() });
     if (make) {
       say(`${take(n)} is being made`);
       pick(id);

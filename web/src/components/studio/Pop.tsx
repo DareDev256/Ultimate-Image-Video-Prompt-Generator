@@ -86,7 +86,6 @@ export function Pop({ label, trigger, triggerClass, triggerLabel, wide, below, o
       document.removeEventListener('focusin', onFocus);
     };
     // `within` reads refs only.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, onOpenChange, host]);
 
   const sheet = (

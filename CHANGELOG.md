@@ -17,6 +17,10 @@ The app becomes a studio: you open it and you are in the tool. Gate, reference n
 - **Factory makes the set**: Make all on the set card, one tile per version that fills in place, and the set arrives in Create as one group with its own Make all. Same route, key and free tier as the Make button.
 - A tile pressed on the home page opens Create with its reference picture on the stage.
 
+- **Stage in Create**: the picked take is shown large with its prompt, reference and actions beside it; the other takes stay in a row under it (arrow keys step, a press opens the picture full size, hover gives Again, Reuse and Copy).
+- A take remembers its chips and look, so Reuse brings them back.
+- `web/src/lib/studio/make.ts`: one make request shared by Create and the Factory.
+
 ### Changed
 - `/` is the studio home on every screen size. Phones used to get the swipe feed there; it is one tap away on the rail and still at `/swipe`.
 - Fonts are self-hosted (Inter, Inter Tight, JetBrains Mono, SIL OFL) through `next/font`. The render-blocking Google Fonts stylesheet is gone. Cormorant Garamond, used by one utility class, falls back to the system serif.

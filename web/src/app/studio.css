@@ -1052,4 +1052,6 @@ body:has(.st)::before { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .st *, .st-rail * { animation: none !important; transition: none !important; }
   .st-tile:hover img { transform: none; }
+  /* A pending tile holds one level; the seconds counter carries the progress. */
+  .st-res-fill { height: 12% !important; }
 }
