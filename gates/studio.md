@@ -45,3 +45,4 @@ A critic with fresh context gets this file and the running pages at 1440 and 390
 | Round | Score | The one gap |
 |---|---|---|
 | 1 | 76 | The Factory never made anything, and its batch landed in Create as a wall of identical text. Fixed: the set card makes each version on its own tile, and a set stays grouped in Create with a Make all button. |
+| 2 | 82 | The workspace never showed a made picture at a size you can judge. Fixed: the picked take fills a stage with its details and the reference beside it, other takes sit in a strip with Reuse, Copy and Retry on hover, and a press opens the picture full size. |

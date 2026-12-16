@@ -96,6 +96,11 @@ function ShapeGlyph({ shape }: { shape: string }) {
   return <i className="st-shape-glyph" style={{ width: w, height: h }} aria-hidden="true" />;
 }
 
+/** The scorer matches word stems, so "shadow" and "shadows" both come back. Show each idea once. */
+function plainWords(words: string[]): string[] {
+  return words.filter((w) => !words.some((o) => o !== w && o.length > w.length && o.includes(w)));
+}
+
 const take = (n: number) => `Take ${String(n).padStart(2, '0')}`;
 
 export function Workspace({ looks, starters }: { looks: LookLite[]; starters: StudioTile[] }) {
@@ -106,6 +111,8 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
   const [open, setOpen] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [landed, setLanded] = useState<string | null>(null);
+  const [zoom, setZoom] = useState(false);
+  const feedRef = useRef<HTMLElement>(null);
   const [toast, setToast] = useState('');
   const [now, setNow] = useState(0);
   const [hasKey, setHasKey] = useState(false);
@@ -171,6 +178,11 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
     if (inbox?.length) {
       sessionStorage.removeItem(INBOX_KEY);
       dispatch({ type: 'add', items: inbox.map(({ made, ...item }) => (void made, item)), now: Date.now() });
+      // The box follows the set: its first version, on the set's engine and shape, ready to change.
+      const first = inbox[0];
+      if (isValidModel(first.engine)) {
+        d = { text: first.prompt, engine: first.engine, shape: coerceShape(first.engine, first.shape), answers: {} };
+      }
       // Pictures made on the Factory card were kept by id; they follow their prompts in.
       for (const item of inbox) {
         if (item.made) {
@@ -227,10 +239,25 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
 
   useEffect(() => {
     if (!picked) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setSelected(null);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || document.querySelector('.st-pop')) return;
+      if (zoom) {
+        setZoom(false);
+        document.querySelector<HTMLElement>('.st-stage-open')?.focus();
+      } else {
+        setSelected(null);
+        textRef.current?.focus({ preventScroll: true });
+      }
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [picked]);
+  }, [picked, zoom]);
+
+  const pick = (id: string | null) => {
+    setZoom(false);
+    setSelected(id);
+    if (id) feedRef.current?.scrollTo({ top: 0 });
+  };
 
   const say = (message: string) => {
     setToast(message);
@@ -303,6 +330,7 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
     dispatch({ type: 'add', items: [item], now: Date.now() });
     if (make) {
       say(`${take(n)} is being made`);
+      pick(id);
       runMake(item);
     } else {
       say((await copyText(final)) ? `Copied. Saved as ${take(n).toLowerCase()}.` : `Saved as ${take(n).toLowerCase()}.`);
@@ -326,8 +354,8 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
 
   const reuse = (r: StudioResult) => {
     setDraft({ text: r.prompt, engine: r.engine, shape: coerceShape(r.engine, r.shape), answers: {} });
-    setSelected(null);
     textRef.current?.focus();
+    say(`${take(r.n)} is back in the box`);
   };
 
   const remove = (r: StudioResult) => {
@@ -376,11 +404,11 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
                           </span>
                           <span className="st-axis-note">
                             {a.score >= 4 ? (
-                              a.matched.slice(0, 3).join(', ')
+                              plainWords(a.matched).slice(0, 3).join(', ')
                             ) : (
                               <>
                                 {a.matched.length > 0
-                                  ? `Found: ${a.matched.slice(0, 2).join(', ')}. One more detail lifts it. `
+                                  ? `Found: ${plainWords(a.matched).slice(0, 2).join(', ')}. One more detail lifts it. `
                                   : `${AXIS_PROMPTS[axis].split('. ')[0]}. `}
                                 {chip && (
                                   <button type="button" onClick={() => toggle(chip)(true)}>
@@ -418,7 +446,7 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
       : 'This engine needs your key';
 
   return (
-    <div className={`st-work${picked ? ' has-detail' : ''}`}>
+    <div className="st-work">
       <header className="st-bar">
         <h1>Create</h1>
         <span className="st-bar-credit">
@@ -444,7 +472,28 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
         </span>
       </header>
 
-      <main className="st-feed" aria-label="Results">
+      <main className={`st-feed${picked ? ' has-stage' : ''}`} aria-label="Results" ref={feedRef}>
+        {picked && (
+          <section className="st-stage" aria-label={`${take(picked.n)} on the stage`}>
+            <div className="st-stage-view" style={{ '--r': ratioOf(picked.shape).toFixed(3) } as CSSProperties}>
+              <StageFrame r={picked} now={now} landed={picked.id === landed} onZoom={() => setZoom(true)} />
+            </div>
+            <Detail
+              r={picked}
+              reference={draft.credit?.image && draft.credit.w && draft.credit.h ? { src: draft.credit.image, w: draft.credit.w, h: draft.credit.h, title: draft.credit.title } : undefined}
+              onClose={() => {
+                pick(null);
+                textRef.current?.focus({ preventScroll: true });
+              }}
+              onCopy={async () => say((await copyText(picked.prompt)) ? 'Copied' : 'Could not copy')}
+              onReuse={() => reuse(picked)}
+              onMake={() => runMake(picked)}
+              onRemove={() => remove(picked)}
+              canMake={!!readApiKey(picked.engine) || (modelHasFreeTier(picked.engine) && canUseFreeTier)}
+            />
+          </section>
+        )}
+        {picked && results.length > 1 && <p className="st-label st-takes-label">All takes</p>}
         {loaded && results.length === 0 && final && (
           <div className="st-ready">
             {draft.credit?.image && draft.credit.w && draft.credit.h && (
@@ -463,8 +512,9 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
               <p className="st-label">{draft.credit?.image ? 'Reference' : 'In the box'}</p>
               <h2>{draft.credit?.title ?? 'Your shot'} is in the box.</h2>
               <p>
-                {canMake ? 'Press Make to see your own version' : 'Press Copy to take the prompt'}, or change it first:
-                the chips swap one part at a time. It scores {score.total} of 30.
+                {canMake ? 'Press Make to see your own version' : 'Press Copy to take the prompt'}, or change it first:{' '}
+                {Object.keys(live).length > 0 ? 'the chips swap one part at a time' : 'edit the words, or add a part with a chip'}.
+                It scores {score.total} of 30{score.total < 12 ? ': the score on the box says what is missing' : ''}.
               </p>
             </div>
           </div>
@@ -506,8 +556,16 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
                     r={r}
                     now={now}
                     selected={r.id === selected}
-                    landed={r.id === landed}
-                    onSelect={() => setSelected(r.id === selected ? null : r.id)}
+                    landed={r.id === landed && r.id !== selected}
+                    onSelect={() => pick(r.id === selected ? null : r.id)}
+                    onReuse={() => reuse(r)}
+                    onCopy={async () => say((await copyText(r.prompt)) ? 'Copied' : 'Could not copy')}
+                    onMake={
+                      (r.status === 'slate' || r.status === 'failed') &&
+                      (!!readApiKey(r.engine) || (modelHasFreeTier(r.engine) && canUseFreeTier))
+                        ? () => runMake(r)
+                        : undefined
+                    }
                   />
                 ))}
               </div>
@@ -542,16 +600,14 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
           })}
       </main>
 
-      {picked && (
-        <Detail
-          r={picked}
-          onClose={() => setSelected(null)}
-          onCopy={async () => say((await copyText(picked.prompt)) ? 'Copied' : 'Could not copy')}
-          onReuse={() => reuse(picked)}
-          onMake={() => runMake(picked)}
-          onRemove={() => remove(picked)}
-          canMake={!!readApiKey(picked.engine) || (modelHasFreeTier(picked.engine) && canUseFreeTier)}
-        />
+      {zoom && picked?.status === 'done' && picked.media && picked.kind === 'image' && (
+        <div className="st-zoom" role="dialog" aria-modal="true" aria-label={`${take(picked.n)} full size`} onClick={() => setZoom(false)}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- data URL result */}
+          <img src={picked.media} alt={picked.prompt.slice(0, 120)} />
+          <button type="button" className="st-btn st-zoom-close" autoFocus onClick={() => setZoom(false)}>
+            Close
+          </button>
+        </div>
       )}
 
       <div className="st-dock">
@@ -866,20 +922,26 @@ function ResultTile({
   selected,
   landed,
   onSelect,
+  onReuse,
+  onCopy,
+  onMake,
 }: {
   r: StudioResult;
   now: number;
   selected: boolean;
   landed: boolean;
   onSelect: () => void;
+  onReuse: () => void;
+  onCopy: () => void;
+  onMake?: () => void;
 }) {
   const elapsed = r.status === 'making' && r.startedAt && now ? Math.max(0, now - r.startedAt) : 0;
   const shown = r.status === 'done' && r.media;
   return (
+    <div className="st-res-wrap" style={{ '--r': ratioOf(r.shape).toFixed(3) } as CSSProperties}>
     <button
       type="button"
-      className={`st-res${landed ? ' is-landed' : ''}`}
-      style={{ '--r': ratioOf(r.shape).toFixed(3) } as CSSProperties}
+      className={`st-res${landed ? ' is-landed' : ''}${r.status === 'making' ? ' is-making' : ''}`}
       aria-pressed={selected}
       aria-label={`${take(r.n)}, ${MODEL_NAMES[r.engine]}, ${
         r.status === 'making' ? 'being made' : r.status === 'failed' ? 'failed' : shown ? r.kind : 'prompt'
@@ -921,11 +983,69 @@ function ResultTile({
         <span className="st-res-fill" style={{ height: `${Math.round(fillFraction(elapsed, r.kind) * 100)}%` }} />
       )}
     </button>
+      {r.status !== 'making' && (
+        <span className="st-res-acts">
+          {onMake && (
+            <button type="button" onClick={onMake} aria-label={`${r.status === 'failed' ? 'Retry' : 'Make'} ${take(r.n)}`}>
+              {r.status === 'failed' ? 'Retry' : 'Make'}
+            </button>
+          )}
+          <button type="button" onClick={onReuse} aria-label={`Reuse ${take(r.n)} in the box`}>
+            Reuse
+          </button>
+          <button type="button" onClick={onCopy} aria-label={`Copy the prompt of ${take(r.n)}`}>
+            Copy
+          </button>
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** The picked take at a size you can judge. A picture opens full size when pressed. */
+function StageFrame({ r, now, landed, onZoom }: { r: StudioResult; now: number; landed: boolean; onZoom: () => void }) {
+  const elapsed = r.status === 'making' && r.startedAt && now ? Math.max(0, now - r.startedAt) : 0;
+  const shown = r.status === 'done' && r.media;
+  if (shown && r.kind === 'video') {
+    return (
+      <div className="st-stage-frame">
+        <video className="st-res-media" src={r.media} controls loop playsInline />
+      </div>
+    );
+  }
+  if (shown) {
+    return (
+      <button type="button" className={`st-stage-frame st-stage-open${landed ? ' is-landed' : ''}`} onClick={onZoom} aria-label={`${take(r.n)}. Open full size.`}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- data URL result */}
+        <img className="st-res-media" src={r.media} alt={r.prompt.slice(0, 120)} />
+      </button>
+    );
+  }
+  return (
+    <div className={`st-stage-frame is-slate${r.status === 'making' ? ' is-making' : ''}`}>
+      <span className="st-slate">
+        <span className="st-slate-top">
+          <span>{take(r.n).toUpperCase()}</span>
+          {r.status === 'making' ? (
+            <span className="st-res-status" role="status">
+              Making · {Math.round(elapsed / 1000)}s
+            </span>
+          ) : (
+            <span>{r.status === 'failed' ? 'FAILED' : 'PROMPT ONLY'}</span>
+          )}
+        </span>
+        <span className="st-slate-text">{r.status === 'failed' ? r.error : r.prompt}</span>
+      </span>
+      {r.status === 'making' && (
+        <span className="st-res-fill" style={{ height: `${Math.round(fillFraction(elapsed, r.kind) * 100)}%` }} />
+      )}
+    </div>
   );
 }
 
 function Detail({
   r,
+  reference,
   onClose,
   onCopy,
   onReuse,
@@ -934,6 +1054,7 @@ function Detail({
   canMake,
 }: {
   r: StudioResult;
+  reference?: { src: string; w: number; h: number; title: string };
   onClose: () => void;
   onCopy: () => void;
   onReuse: () => void;
@@ -964,20 +1085,10 @@ function Detail({
           {take(r.n)}
           {r.title ? ` · ${r.title}` : ''}
         </h2>
-        <button type="button" className="st-pop-close" onClick={onClose} aria-label="Close details">
+        <button type="button" className="st-pop-close" onClick={onClose} aria-label="Take it off the stage">
           ×
         </button>
       </div>
-      {shown && (
-        <div className="st-detail-view" style={{ aspectRatio: ratioOf(r.shape) }}>
-          {r.kind === 'video' ? (
-            <video src={r.media} controls loop playsInline />
-          ) : (
-            // eslint-disable-next-line @next/next/no-img-element -- data URL result
-            <img src={r.media} alt={r.prompt.slice(0, 120)} />
-          )}
-        </div>
-      )}
       <p className="st-detail-meta">
         {MODEL_NAMES[r.engine]} · {r.shape}
         {r.look ? ` · ${r.look}` : ''} · score <span className="st-num">{r.score}/30</span>
@@ -1006,6 +1117,15 @@ function Detail({
       <pre className="st-detail-prompt" tabIndex={0} aria-label="Full prompt">
         {r.prompt}
       </pre>
+      {reference && (
+        <div className="st-detail-ref">
+          <Image src={reference.src} alt="" width={reference.w} height={reference.h} sizes="96px" />
+          <span>
+            <span className="st-label">Reference</span>
+            {reference.title}
+          </span>
+        </div>
+      )}
       <div className="st-detail-actions">
         <button type="button" className="st-btn st-btn-sm" onClick={onCopy}>
           Copy prompt

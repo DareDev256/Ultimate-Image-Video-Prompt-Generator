@@ -128,6 +128,8 @@ export function Factory({ flow, flows, looks }: { flow: StudioFlow; flows: { id:
         ? { status: 'done', startedAt: 0, media: out.media }
         : { status: 'failed', startedAt: 0, error: out.error },
     }));
+    // A failure says why straight away, on the card.
+    if (!out.ok) setPeek((p) => p ?? item.id);
   };
   const makeAll = () => {
     if (busy || plan.run.length === 0) return;
@@ -141,6 +143,11 @@ export function Factory({ flow, flows, looks }: { flow: StudioFlow; flows: { id:
       : doneCount > 0
         ? `Make the other ${plan.run.length}`
         : `Make all ${plan.run.length}`;
+
+  // A pressed version's prompt can open below the fold: bring it into view.
+  useEffect(() => {
+    if (peek) document.querySelector('.st-shot-peek')?.scrollIntoView({ block: 'nearest' });
+  }, [peek]);
 
   const setEngine = (next: ModelType) => {
     setEngineState(next);
