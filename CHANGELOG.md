@@ -1,5 +1,30 @@
 # Changelog
 
+## [3.0.0] - 2026-12-16
+
+The app becomes a studio: you open it and you are in the tool. Gate, reference notes and the calls made along the way are in `gates/studio.md` and `docs/studio-layout/`.
+
+### Added
+- **Workspace** at `/studio`. Results fill the middle, newest first; the prompt box sits at the bottom with the engine, shape and look on it. The guided questions (subject, place, light, lens, colour, plus camera move on video engines) are chips on the box that open in place; a tapped answer lands in the text as its clause, changing it swaps the words where they sit, clearing it removes the clause. The scorer is a number on the box; press it for the six axes, what each is missing and a button that opens the chip that fixes it. A line on the box shows what gets added when you send (the look, the aspect ratio).
+- **Takes.** Copy saves the prompt as a take and copies it. Make shows a tile that fills while the picture is made and lands with one short zoom. Pick a take and its details open on the right (a sheet on phones): full prompt, Copy, Reuse in box, Make or Try again, Download, Blur a face, Delete. Takes are kept in this browser; pictures go to IndexedDB because they are too big for localStorage.
+- **Home** is a wall of finished work you can run: four featured workflows, then 67 tiles by job (product ad, character, camera move, thumbnail, look, photo, poster and layout, miniature), built from the swipe-feed cards and the 30 showcase looks already in the repo. Pressing a tile opens the workspace filled in, creator credited. Camera-move tiles perform their move.
+- **Factory** at `/factory`: five connected cards (subject, look, shot, variations, set). One thing is varied across 4, 6 or 8 versions and everything else is held; each card shows its result on its face and the last card is the batch, scored, with Copy all and Open in Create. Four presets: `/factory`, `/factory/character`, `/factory/thumbnail`, `/factory/moves`. Cards can be dragged; the wires follow.
+- **Rail**: Home, Create, Factory, Swipe, Library on every studio and library page (left edge on desktop, bottom edge on phones). The swipe feed, the tap wizard and the photo editor keep their own full-screen chrome.
+- Shapes (1:1, 4:5, 9:16, 3:2, 16:9). Image engines get the shape in words; video engines and GPT-Image-2 get it as the setting their route already accepts. A shape a video engine cannot make is not offered.
+- `/about` holds the landing page that used to be the home.
+- 37 tests for the new logic in `web/src/lib/studio/studio.test.ts` (547 in all).
+
+### Changed
+- `/` is the studio home on every screen size. Phones used to get the swipe feed there; it is one tap away on the rail and still at `/swipe`.
+- Fonts are self-hosted (Inter, Inter Tight, JetBrains Mono, SIL OFL) through `next/font`. The render-blocking Google Fonts stylesheet is gone. Cormorant Garamond, used by one utility class, falls back to the system serif.
+
+### Unchanged on purpose
+- The free tier: same limit, same server checks, same key handling. The workspace sends the generate routes the same request the generate page sends, plus the shape where a route already takes one.
+- Every old URL: `/create`, `/create/[model]` and its preview, generate, result and quick pages, `/feed`, `/swipe`, `/showcase`, `/gallery`, `/sources`, `/anatomy`, `/settings`, `/blog`, `/blur-face-in-photo`. Old Quick mode links with `?prompt=` also fill the workspace box.
+
+### Fixed
+- Picture sizes are read from the file's bytes. The generated pictures are JPEG data saved under a `.png` name, so reading them as PNG gave nonsense sizes.
+
 ## [2.4.2] - 2026-11-24
 
 - Copy: section headings are labels; no indicator lights or staccato slogans (James 2026-11-24)

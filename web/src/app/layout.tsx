@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import "./globals.css";
 import "./studio.css";
 import { Analytics } from "@vercel/analytics/next";
+import { Rail } from "@/components/studio/Rail";
 import { WebsiteJsonLd } from "@/components/seo/JsonLd";
 import { SITE_URL, SITE_NAME, SITE_DESCRIPTION } from "@/lib/site-config";
 
@@ -91,6 +92,7 @@ export default function RootLayout({
         <WebsiteJsonLd />
       </head>
       <body className="antialiased">
+        <Rail />
         {children}
         {/* Vercel Web Analytics: cookieless page views per route, so we can
             see whether the swipe feed, remix and blur pages get used. */}

@@ -6,6 +6,7 @@
  * closes it and focus goes back to the control.
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 interface PopProps {
   label: string;
@@ -30,11 +31,22 @@ export function Pop({ label, trigger, triggerClass, triggerLabel, wide, below, o
   const panel = useRef<HTMLDivElement>(null);
   const id = useId();
   const [shift, setShift] = useState(0);
+  // On phones the sheet is moved out to the studio root: a fixed element
+  // inside a sideways scroller (the chip row) is clipped by iOS Safari.
+  const [host, setHost] = useState<Element | null>(null);
+  const within = (node: EventTarget | null) =>
+    node instanceof Node && (!!anchor.current?.contains(node) || !!panel.current?.contains(node));
 
   // Keep the panel on screen: slide it left when it would run off the right edge.
   useLayoutEffect(() => {
-    if (!open || !panel.current || !anchor.current) return;
-    if (window.matchMedia('(max-width: 767px)').matches) {
+    if (!open || !anchor.current) {
+      setHost(null);
+      return;
+    }
+    const phone = window.matchMedia('(max-width: 767px)').matches;
+    setHost(phone ? anchor.current.closest('.st') : null);
+    if (!panel.current) return;
+    if (phone) {
       const r = anchor.current.getBoundingClientRect();
       panel.current.style.setProperty('--st-ox', `${r.left + r.width / 2}px`);
       return;
@@ -46,11 +58,11 @@ export function Pop({ label, trigger, triggerClass, triggerLabel, wide, below, o
     const next = over > 0 ? -Math.min(over, Math.max(0, a.left - 88)) : 0;
     setShift(next);
     panel.current.style.setProperty('--st-ox', `${Math.min(w - 12, a.width / 2 - next)}px`);
-  }, [open]);
+  }, [open, host]);
 
   useEffect(() => {
     if (!open) return;
-    const first = panel.current?.querySelector<HTMLElement>('[data-autofocus], button, input, a[href]');
+    const first = panel.current?.querySelector<HTMLElement>('[aria-pressed="true"], .st-opt, .st-look, input, button');
     first?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -60,10 +72,10 @@ export function Pop({ label, trigger, triggerClass, triggerLabel, wide, below, o
       }
     };
     const onDown = (e: PointerEvent) => {
-      if (!anchor.current?.contains(e.target as Node)) onOpenChange(false);
+      if (!within(e.target)) onOpenChange(false);
     };
     const onFocus = (e: FocusEvent) => {
-      if (e.target instanceof Node && !anchor.current?.contains(e.target)) onOpenChange(false);
+      if (!within(e.target)) onOpenChange(false);
     };
     document.addEventListener('keydown', onKey, true);
     document.addEventListener('pointerdown', onDown);
@@ -73,23 +85,11 @@ export function Pop({ label, trigger, triggerClass, triggerLabel, wide, below, o
       document.removeEventListener('pointerdown', onDown);
       document.removeEventListener('focusin', onFocus);
     };
-  }, [open, onOpenChange]);
+    // `within` reads refs only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, onOpenChange, host]);
 
-  return (
-    <span className={`st-anchor${className ? ` ${className}` : ''}`} ref={anchor}>
-      <button
-        ref={button}
-        type="button"
-        className={triggerClass}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-controls={open ? id : undefined}
-        aria-label={triggerLabel}
-        onClick={() => onOpenChange(!open)}
-      >
-        {trigger}
-      </button>
-      {open && (
+  const sheet = (
         <>
           <span className="st-scrim" onClick={() => onOpenChange(false)} aria-hidden="true" />
           <div
@@ -98,7 +98,7 @@ export function Pop({ label, trigger, triggerClass, triggerLabel, wide, below, o
             role="dialog"
             aria-label={label}
             className={`st-pop${wide ? ' is-wide' : ''}${below ? ' is-below' : ''}`}
-            style={{ left: shift }}
+            style={host ? undefined : { left: shift }}
           >
             <div className="st-pop-head">
               <span className="st-pop-title">{title ?? label}</span>
@@ -117,7 +117,23 @@ export function Pop({ label, trigger, triggerClass, triggerLabel, wide, below, o
             {children}
           </div>
         </>
-      )}
+  );
+
+  return (
+    <span className={`st-anchor${className ? ` ${className}` : ''}`} ref={anchor}>
+      <button
+        ref={button}
+        type="button"
+        className={triggerClass}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        aria-label={triggerLabel}
+        onClick={() => onOpenChange(!open)}
+      >
+        {trigger}
+      </button>
+      {open && (host ? createPortal(sheet, host) : sheet)}
     </span>
   );
 }

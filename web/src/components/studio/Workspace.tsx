@@ -626,7 +626,7 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
               wide
               open={open === 'look'}
               onOpenChange={toggle('look')}
-              triggerClass="st-pill"
+              triggerClass="st-pill is-look"
               triggerLabel={`Look: ${look?.name ?? 'none'}`}
               trigger={
                 <>
@@ -680,7 +680,13 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
 
             {scorePop('score', 'st-only-desk')}
 
-            <button type="button" className="st-btn" onClick={() => commit(false)} disabled={!final}>
+            {/* Phones show one main action beside the prompt (Make, or Copy when this engine cannot make here). */}
+            <button
+              type="button"
+              className={`st-btn${canMake ? '' : ' st-only-desk'}`}
+              onClick={() => commit(false)}
+              disabled={!final}
+            >
               Copy
             </button>
             {canMake ? (
@@ -688,8 +694,8 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
                 Make <span className="st-kbd" aria-hidden="true">⌘↵</span>
               </button>
             ) : (
-              <Link href="/settings" className="st-btn st-only-desk" title={`${MODEL_NAMES[draft.engine]} needs your own key to make here`}>
-                Add key to make
+              <Link href="/settings" className="st-btn" title={`${MODEL_NAMES[draft.engine]} needs your own key to make here`}>
+                Add key<span className="st-only-desk">&nbsp;to make</span>
               </Link>
             )}
           </div>

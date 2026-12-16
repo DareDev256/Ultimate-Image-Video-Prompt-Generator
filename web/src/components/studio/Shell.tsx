@@ -1,12 +1,6 @@
 import type { ReactNode } from 'react';
-import { Rail } from './Rail';
 
-/** Rail plus the black stage every studio page stands on. */
+/** The black stage every studio page stands on. The rail itself is mounted once, in the root layout. */
 export function Shell({ children }: { children: ReactNode }) {
-  return (
-    <>
-      <Rail />
-      <div className="st">{children}</div>
-    </>
-  );
+  return <div className="st">{children}</div>;
 }
