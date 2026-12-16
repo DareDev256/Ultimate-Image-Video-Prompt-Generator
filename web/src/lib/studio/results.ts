@@ -21,6 +21,8 @@ export interface StudioResult {
   look?: string;
   title?: string;
   by?: { name: string; url: string };
+  /** The Factory set this take came from, so the wall can keep the set together. */
+  set?: { id: string; name: string };
   startedAt?: number;
   media?: string;
   error?: string;
@@ -34,6 +36,7 @@ export type ResultAction =
   | { type: 'finish'; id: string; media: string }
   | { type: 'fail'; id: string; error: string }
   | { type: 'restore'; id: string; media: string }
+  | { type: 'adopt'; id: string; media: string }
   | { type: 'remove'; id: string }
   | { type: 'load'; items: StudioResult[] };
 
@@ -67,6 +70,13 @@ export function reduceResults(state: StudioResult[], action: ResultAction): Stud
     case 'restore':
       // A kept picture coming back after a reload. Only a finished result takes one.
       return state.map((r) => (r.id === action.id && r.status === 'done' && !r.media ? { ...r, media: action.media } : r));
+    case 'adopt':
+      // A picture made elsewhere (on a Factory card) arriving with its prompt.
+      return state.map((r) =>
+        r.id === action.id && (r.status === 'slate' || r.status === 'failed')
+          ? { ...r, status: 'done', media: action.media, error: undefined }
+          : r,
+      );
     case 'remove':
       return state.filter((r) => r.id !== action.id);
     case 'load':
@@ -99,4 +109,22 @@ export const TYPICAL_SECONDS: Record<'image' | 'video', number> = { image: 18, v
 export function fillFraction(elapsedMs: number, kind: 'image' | 'video'): number {
   const t = Math.max(0, elapsedMs) / 1000 / TYPICAL_SECONDS[kind];
   return Math.min(0.94, 1 - Math.exp(-1.6 * t));
+}
+
+export interface ResultRun {
+  set?: { id: string; name: string };
+  items: StudioResult[];
+}
+
+/** The wall in reading order: neighbours from one Factory set stay together, everything else runs loose. */
+export function groupRuns(results: StudioResult[]): ResultRun[] {
+  const runs: ResultRun[] = [];
+  for (const r of results) {
+    const last = runs[runs.length - 1];
+    if (last && last.set?.id === r.set?.id) last.items.push(r);
+    else runs.push({ set: r.set, items: [r] });
+  }
+  // The list is newest first; a set reads better in the order it was written.
+  for (const run of runs) if (run.set) run.items.sort((a, b) => a.n - b.n);
+  return runs;
 }

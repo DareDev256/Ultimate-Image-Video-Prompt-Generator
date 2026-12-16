@@ -79,3 +79,21 @@ export function buildSet(input: FactoryInput): SetItem[] {
     };
   });
 }
+
+/** A stable id for one version, so a made picture can follow its prompt into Create. */
+export function setItemId(prompt: string, engine: string, shape: string): string {
+  let h = 5381;
+  for (const ch of `${engine}|${shape}|${prompt}`) h = ((h << 5) + h + ch.codePointAt(0)!) >>> 0;
+  return `f${h.toString(36)}${prompt.length.toString(36)}`;
+}
+
+/**
+ * Which of a batch can be made now. With a key, all of them. On the free tier,
+ * as many as are left today, in order; the rest are held and named.
+ */
+export function planBatch<T>(items: T[], budget: { hasKey: boolean; freeTier: boolean; remaining: number }): { run: T[]; held: T[] } {
+  if (budget.hasKey) return { run: items, held: [] };
+  if (!budget.freeTier) return { run: [], held: items };
+  const n = Math.max(0, Math.min(items.length, Math.floor(budget.remaining)));
+  return { run: items.slice(0, n), held: items.slice(n) };
+}

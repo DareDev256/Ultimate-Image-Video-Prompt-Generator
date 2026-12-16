@@ -11,8 +11,8 @@ import {
   shapeParams,
   shapesFor,
 } from './compose';
-import { MAX_RESULTS, fillFraction, reduceResults, toStored, type NewResult, type StudioResult } from './results';
-import { buildSet, variationValues, varyAxes } from './factory';
+import { MAX_RESULTS, fillFraction, groupRuns, reduceResults, toStored, type NewResult, type StudioResult } from './results';
+import { buildSet, planBatch, setItemId, variationValues, varyAxes } from './factory';
 import { MAX_PREFILL_CHARS, parsePrefill, studioHref } from './prefill';
 import { imageSize } from './image-size';
 import { buildApps, buildJobs, nearestShape, type JobSpec, type StudioLook } from './apps';
@@ -355,5 +355,71 @@ describe('home tiles: built from what is in the repo', () => {
     expect(nearestShape(1024, 681)).toBe('3:2');
     expect(nearestShape(768, 1376)).toBe('9:16');
     expect(nearestShape(1376, 768)).toBe('16:9');
+  });
+});
+
+describe('sets: a Factory batch that can be made and stays together', () => {
+  const item = (id: string, set?: { id: string; name: string }): NewResult => ({
+    id,
+    prompt: `shot ${id}`,
+    engine: 'nano-banana',
+    shape: '1:1',
+    kind: 'image',
+    score: 12,
+    set,
+  });
+  const lens = { id: 's1', name: 'Lens ×3 · Bottle' };
+
+  test('with a key the whole batch runs', () => {
+    expect(planBatch([1, 2, 3], { hasKey: true, freeTier: false, remaining: 0 })).toEqual({ run: [1, 2, 3], held: [] });
+  });
+
+  test('the free tier runs only what is left today, in order, and names the rest', () => {
+    expect(planBatch([1, 2, 3, 4], { hasKey: false, freeTier: true, remaining: 3 })).toEqual({ run: [1, 2, 3], held: [4] });
+    expect(planBatch([1, 2], { hasKey: false, freeTier: true, remaining: 0 }).run).toEqual([]);
+    expect(planBatch([1, 2], { hasKey: false, freeTier: true, remaining: -4 }).run).toEqual([]);
+  });
+
+  test('an engine with no key and no free tier runs nothing', () => {
+    expect(planBatch([1, 2], { hasKey: false, freeTier: false, remaining: 25 })).toEqual({ run: [], held: [1, 2] });
+  });
+
+  test('a version keeps its id until its prompt, engine or shape changes', () => {
+    const id = setItemId('A bottle in smoke.', 'nano-banana', '1:1');
+    expect(setItemId('A bottle in smoke.', 'nano-banana', '1:1')).toBe(id);
+    expect(setItemId('A bottle in fog.', 'nano-banana', '1:1')).not.toBe(id);
+    expect(setItemId('A bottle in smoke.', 'openai', '1:1')).not.toBe(id);
+    expect(setItemId('A bottle in smoke.', 'nano-banana', '4:5')).not.toBe(id);
+    expect(id).toMatch(/^f[a-z0-9]+$/);
+  });
+
+  test('every version of a built set has its own id', () => {
+    const set = buildSet({ subject: 'Gold perfume bottle', lookPhrase: '', shot: {}, vary: 'camera.lens', count: 8, kind: 'image' });
+    expect(new Set(set.map((x) => setItemId(x.prompt, 'nano-banana', '1:1'))).size).toBe(set.length);
+  });
+
+  test('a set stays together on the wall, in the order it was written', () => {
+    let state = reduceResults([], { type: 'add', items: [item('solo')], now: 1 });
+    state = reduceResults(state, { type: 'add', items: [item('a', lens), item('b', lens), item('c', lens)], now: 2 });
+    state = reduceResults(state, { type: 'add', items: [item('later')], now: 3 });
+    const runs = groupRuns(state);
+    expect(runs.map((r) => r.set?.id)).toEqual([undefined, 's1', undefined]);
+    expect(runs[1].items.map((r) => r.id)).toEqual(['a', 'b', 'c']);
+    expect(runs[0].items.map((r) => r.id)).toEqual(['later']);
+  });
+
+  test('two sets side by side do not merge', () => {
+    const other = { id: 's2', name: 'Light ×2 · Bottle' };
+    const state = reduceResults([], { type: 'add', items: [item('a', lens), item('b', other)], now: 1 });
+    expect(groupRuns(state).map((r) => r.items.length)).toEqual([1, 1]);
+  });
+
+  test('a picture made on the Factory card is adopted by its prompt, and only once', () => {
+    let state = reduceResults([], { type: 'add', items: [item('a', lens), item('b', lens)], now: 1 });
+    state = reduceResults(state, { type: 'adopt', id: 'a', media: 'https://example.com/a.png' });
+    expect(state.find((r) => r.id === 'a')).toMatchObject({ status: 'done', media: 'https://example.com/a.png' });
+    expect(state.find((r) => r.id === 'b')?.status).toBe('slate');
+    const again = reduceResults(state, { type: 'adopt', id: 'a', media: 'https://example.com/other.png' });
+    expect(again.find((r) => r.id === 'a')?.media).toBe('https://example.com/a.png');
   });
 });

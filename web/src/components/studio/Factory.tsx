@@ -4,26 +4,39 @@
  * Factory: a small canvas where five steps connect (subject, look, shot,
  * variations, set). Each card shows its own result on its face, and the last
  * card is the batch of prompts. Change any card and everything downstream
- * rewrites itself. Nothing here calls an image or video API.
+ * rewrites itself. The set card can make every version in place: each one is
+ * a tile that fills in on the card, through the same route the workspace uses.
  */
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
 import type { ModelType } from '@/context/WizardContext';
 import type { StudioFlow } from '@/lib/server/studio-apps';
+import { useFreeTier } from '@/hooks/useFreeTier';
+import { modelHasFreeTier, readApiKey } from '@/lib/api-key-resolver';
 import { MODEL_KIND, MODEL_NAMES } from '@/lib/models';
 import { scoreShot } from '@/lib/shot-grammar';
 import { tapQuestions, tapSentence } from '@/lib/tap-questions';
-import { coerceShape, finalPrompt, shapesFor } from '@/lib/studio/compose';
-import { COUNTS, VARY_LABELS, buildSet, variationValues, varyAxes, type VaryAxis } from '@/lib/studio/factory';
+import { SHAPES, coerceShape, finalPrompt, shapesFor } from '@/lib/studio/compose';
+import { COUNTS, VARY_LABELS, buildSet, planBatch, setItemId, variationValues, varyAxes, type VaryAxis } from '@/lib/studio/factory';
+import { requestMake, runPool } from '@/lib/studio/make';
+import { saveMedia } from '@/lib/studio/media-store';
 import { studioHref } from '@/lib/studio/prefill';
-import type { NewResult } from '@/lib/studio/results';
+import { fillFraction } from '@/lib/studio/results';
 import { Pop } from './Pop';
-import { INBOX_KEY, type LookLite } from './Workspace';
+import { INBOX_KEY, type InboxItem, type LookLite } from './Workspace';
 
 const ENGINES = Object.keys(MODEL_NAMES) as ModelType[];
 const STEPS = ['Subject', 'Look', 'Shot', 'Variations', 'Set'];
+
+/** One version's picture on the set card, keyed by its id (which is its prompt, engine and shape). */
+interface Made {
+  status: 'making' | 'done' | 'failed';
+  startedAt: number;
+  media?: string;
+  error?: string;
+}
 
 interface Wire {
   d: string;
@@ -49,6 +62,13 @@ export function Factory({ flow, flows, looks }: { flow: StudioFlow; flows: { id:
   const [wires, setWires] = useState<Wire[]>([]);
   const nodesRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ i: number; sx: number; sy: number; ox: number; oy: number } | null>(null);
+  const [made, setMade] = useState<Record<string, Made>>({});
+  const [peek, setPeek] = useState<string | null>(null);
+  const [landed, setLanded] = useState<string | null>(null);
+  const [now, setNow] = useState(0);
+  const [hasKey, setHasKey] = useState(false);
+  const [note, setNote] = useState('');
+  const { canUseFreeTier, remaining, incrementUsage } = useFreeTier();
 
   const kind = MODEL_KIND[engine];
   const look = looks.find((l) => l.id === lookId) ?? null;
@@ -60,7 +80,7 @@ export function Factory({ flow, flows, looks }: { flow: StudioFlow; flows: { id:
     () =>
       buildSet({ subject, lookPhrase: look?.phrase ?? '', shot, vary: axis, count, kind }).map((item) => {
         const prompt = finalPrompt({ text: item.prompt, engine, shape });
-        return { ...item, prompt, score: scoreShot(prompt).total };
+        return { ...item, prompt, score: scoreShot(prompt).total, id: setItemId(prompt, engine, shape) };
       }),
     [subject, look, shot, axis, count, kind, engine, shape],
   );
@@ -72,6 +92,55 @@ export function Factory({ flow, flows, looks }: { flow: StudioFlow; flows: { id:
     .join('')
     .replace(/^./, (c) => c.toUpperCase());
   const live = [!!subject.trim(), !!subject.trim() && !!look, !!subject.trim(), set.length > 0];
+
+  useEffect(() => setHasKey(!!readApiKey(engine)), [engine]);
+  const freeTier = modelHasFreeTier(engine);
+  const canMake = hasKey || (freeTier && canUseFreeTier);
+  const unmade = set.filter((item) => !made[item.id] || made[item.id].status === 'failed');
+  const busy = set.some((item) => made[item.id]?.status === 'making');
+  const doneCount = set.filter((item) => made[item.id]?.status === 'done').length;
+  const plan = planBatch(unmade, { hasKey, freeTier, remaining });
+  const ratio = (() => {
+    const s = SHAPES.find((x) => x.id === shape) ?? SHAPES[0];
+    return s.w / s.h;
+  })();
+
+  // One clock for every tile that is filling.
+  useEffect(() => {
+    if (!busy) return;
+    setNow(Date.now());
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [busy]);
+
+  const makeOne = async (item: { id: string; prompt: string }) => {
+    setMade((m) => ({ ...m, [item.id]: { status: 'making', startedAt: Date.now() } }));
+    const out = await requestMake({ prompt: item.prompt, engine, shape }, canUseFreeTier);
+    if (out.ok) {
+      if (out.usedFree) incrementUsage();
+      // Kept by id so the picture can follow its prompt into Create.
+      saveMedia(item.id, out.media);
+      setLanded(item.id);
+    }
+    setMade((m) => ({
+      ...m,
+      [item.id]: out.ok
+        ? { status: 'done', startedAt: 0, media: out.media }
+        : { status: 'failed', startedAt: 0, error: out.error },
+    }));
+  };
+  const makeAll = () => {
+    if (busy || plan.run.length === 0) return;
+    setNote(plan.held.length ? `${plan.held.length} wait: today's free pictures cover ${plan.run.length}.` : '');
+    runPool(plan.run, 2, makeOne);
+  };
+  const makeLabel = busy
+    ? 'Making'
+    : unmade.length === 0 && set.length > 0
+      ? 'All made'
+      : doneCount > 0
+        ? `Make the other ${plan.run.length}`
+        : `Make all ${plan.run.length}`;
 
   const setEngine = (next: ModelType) => {
     setEngineState(next);
@@ -144,16 +213,20 @@ export function Factory({ flow, flows, looks }: { flow: StudioFlow; flows: { id:
   };
 
   const send = () => {
-    const stamp = Date.now().toString(36);
-    const items: NewResult[] = set.map((item, i) => ({
-      id: `f${stamp}-${i}`,
+    const name = `${VARY_LABELS[axis]} ×${set.length} · ${subject.trim()}`;
+    const setId = `s${Date.now().toString(36)}`;
+    const items: InboxItem[] = set.map((item) => ({
+      id: item.id,
       prompt: item.prompt,
       engine,
       shape,
       kind,
       score: item.score,
       look: look?.name,
-      title: `${VARY_LABELS[axis]}: ${item.label}`,
+      title: item.label,
+      set: { id: setId, name },
+      // A picture that came back as a link travels as it is; one kept in this browser follows by id.
+      made: made[item.id]?.status === 'done',
     }));
     try {
       sessionStorage.setItem(INBOX_KEY, JSON.stringify(items));
@@ -392,41 +465,109 @@ export function Factory({ flow, flows, looks }: { flow: StudioFlow; flows: { id:
                     <option key={s.id} value={s.id}>{s.label} {s.id}</option>
                   ))}
                 </select>
-                <button type="button" className="st-btn st-btn-sm" onClick={() => copy('all', all)} disabled={set.length === 0}>
-                  {copied === 'all' ? 'Copied' : `Copy all ${set.length || ''}`}
-                </button>
-                <button type="button" className="st-btn st-btn-sm st-btn-go" onClick={send} disabled={set.length === 0}>
+                {canMake ? (
+                  <button type="button" className="st-btn st-btn-sm st-btn-go" onClick={makeAll} disabled={busy || plan.run.length === 0}>
+                    {makeLabel}
+                  </button>
+                ) : (
+                  <Link href="/settings" className="st-btn st-btn-sm">
+                    Add key to make
+                  </Link>
+                )}
+                <button type="button" className="st-btn st-btn-sm" onClick={send} disabled={set.length === 0}>
                   Open in Create
                 </button>
               </div>
+              <p className="st-fine" style={{ margin: 0 }} aria-live="polite">
+                {busy
+                  ? 'Each version fills in on its tile below.'
+                  : unmade.length === 0 && set.length > 0
+                    ? 'All made. Change any card and the set rewrites itself.'
+                    : note ||
+                  (hasKey
+                    ? 'Uses your key.'
+                    : freeTier
+                      ? `${remaining} free pictures left today. Making the set uses ${plan.run.length}.`
+                      : `${MODEL_NAMES[engine]} needs your key to make. The prompts are ready either way.`)}
+              </p>
             </div>
             <div className="st-node-out">
               <div className="st-node-out-label">
                 <span>Out</span>
-                <span>{set.length} prompts</span>
+                <span>
+                  {doneCount > 0 ? `${doneCount} of ${set.length} made` : `${set.length} versions`}
+                </span>
               </div>
               {set.length === 0 ? (
                 <p className="is-empty">The set appears here once step 1 has a subject.</p>
               ) : (
-                <ol className="st-set">
-                  {set.map((item, i) => (
-                    <li key={item.label}>
-                      <div className="st-set-top">
-                        <b>
-                          {i + 1}. {item.label}
-                        </b>
-                        <span>{item.score}/30</span>
+                <>
+                  <ol className={`st-shots${ratio < 0.7 ? ' is-tall' : ''}`}>
+                    {set.map((item, i) => {
+                      const m = made[item.id];
+                      const elapsed = m?.status === 'making' && now ? Math.max(0, now - m.startedAt) : 0;
+                      return (
+                        <li key={item.id}>
+                          <button
+                            type="button"
+                            className={`st-shot${landed === item.id ? ' is-landed' : ''}`}
+                            style={{ '--r': ratio.toFixed(3) } as CSSProperties}
+                            aria-pressed={peek === item.id}
+                            aria-label={`Version ${i + 1}, ${item.label}, ${
+                              m?.status === 'done' ? 'made' : m?.status === 'making' ? 'being made' : m?.status === 'failed' ? 'failed' : 'prompt ready'
+                            }. Show its prompt.`}
+                            onClick={() => setPeek(peek === item.id ? null : item.id)}
+                          >
+                            {m?.status === 'done' && m.media ? (
+                              kind === 'video' ? (
+                                <video className="st-res-media" src={m.media} muted loop playsInline autoPlay preload="metadata" />
+                              ) : (
+                                // eslint-disable-next-line @next/next/no-img-element -- a data URL from the generate route
+                                <img className="st-res-media" src={m.media} alt="" />
+                              )
+                            ) : (
+                              <span className="st-shot-n">
+                                {m?.status === 'making' ? `${Math.round(elapsed / 1000)}s` : m?.status === 'failed' ? 'Failed' : String(i + 1).padStart(2, '0')}
+                              </span>
+                            )}
+                            {m?.status === 'making' && (
+                              <span className="st-res-fill" style={{ height: `${Math.round(fillFraction(elapsed, kind) * 100)}%` }} />
+                            )}
+                            <span className="st-shot-cap">{item.label}</span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                  {(() => {
+                    const item = set.find((x) => x.id === peek);
+                    if (!item) return <p className="st-shot-hint">Press a version to read its prompt.</p>;
+                    const m = made[item.id];
+                    return (
+                      <div className="st-shot-peek">
+                        <div className="st-set-top">
+                          <b>{item.label}</b>
+                          <span>{item.score}/30</span>
+                        </div>
+                        <p>{m?.status === 'failed' ? m.error : item.prompt}</p>
+                        <div className="st-set-acts">
+                          <button type="button" onClick={() => copy(item.id, item.prompt)}>
+                            {copied === item.id ? 'Copied' : 'Copy'}
+                          </button>
+                          <Link href={studioHref({ text: item.prompt, engine, shape })}>Edit in Create</Link>
+                          {canMake && m?.status !== 'making' && m?.status !== 'done' && (
+                            <button type="button" onClick={() => makeOne(item)}>
+                              {m?.status === 'failed' ? 'Try again' : 'Make this one'}
+                            </button>
+                          )}
+                        </div>
                       </div>
-                      <p>{item.prompt}</p>
-                      <div className="st-set-acts">
-                        <button type="button" onClick={() => copy(item.label, item.prompt)}>
-                          {copied === item.label ? 'Copied' : 'Copy'}
-                        </button>
-                        <Link href={studioHref({ text: item.prompt, engine, shape })}>Edit in Create</Link>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
+                    );
+                  })()}
+                  <button type="button" className="st-shot-copyall" onClick={() => copy('all', all)}>
+                    {copied === 'all' ? 'Copied' : `Copy all ${set.length} prompts`}
+                  </button>
+                </>
               )}
             </div>
             <span className="st-port is-in" />
@@ -436,14 +577,20 @@ export function Factory({ flow, flows, looks }: { flow: StudioFlow; flows: { id:
 
       <div className="st-fac-dock">
         <span>
-          <b className="st-num">{set.length}</b> prompts ready
+          <b className="st-num">{doneCount > 0 ? `${doneCount}/${set.length}` : set.length}</b> {doneCount > 0 ? 'made' : 'versions ready'}
         </span>
-        <button type="button" className="st-btn st-btn-sm" onClick={() => copy('all', all)} disabled={set.length === 0}>
-          {copied === 'all' ? 'Copied' : 'Copy all'}
-        </button>
-        <button type="button" className="st-btn st-btn-sm st-btn-go" onClick={send} disabled={set.length === 0}>
+        <button type="button" className="st-btn st-btn-sm" onClick={send} disabled={set.length === 0}>
           Open in Create
         </button>
+        {canMake ? (
+          <button type="button" className="st-btn st-btn-sm st-btn-go" onClick={makeAll} disabled={busy || plan.run.length === 0}>
+            {makeLabel}
+          </button>
+        ) : (
+          <button type="button" className="st-btn st-btn-sm st-btn-go" onClick={() => copy('all', all)} disabled={set.length === 0}>
+            {copied === 'all' ? 'Copied' : 'Copy all'}
+          </button>
+        )}
       </div>
     </div>
   );

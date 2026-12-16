@@ -16,7 +16,6 @@ import { modelHasFreeTier, readApiKey } from '@/lib/api-key-resolver';
 import { MODEL_KIND, MODEL_NAMES, MODEL_PROVIDERS, isValidModel } from '@/lib/models';
 import { AXIS_LABELS, AXIS_PROMPTS, SHOT_AXES, TIER_BLURBS, TIER_LABELS, scoreShot, type ShotAxis } from '@/lib/shot-grammar';
 import { tapQuestions, type TapQuestion } from '@/lib/tap-questions';
-import { getModelDefaults } from '@/lib/user-settings';
 import type { StudioApp, StudioTile } from '@/lib/studio/apps';
 import {
   DEFAULT_SHAPE,
@@ -27,12 +26,13 @@ import {
   finalPrompt,
   isShape,
   liveAnswers,
-  shapeParams,
   shapesFor,
 } from '@/lib/studio/compose';
+import { planBatch } from '@/lib/studio/factory';
+import { requestMake, runPool } from '@/lib/studio/make';
 import { dropMedia, loadMedia, saveMedia } from '@/lib/studio/media-store';
 import { parsePrefill } from '@/lib/studio/prefill';
-import { fillFraction, reduceResults, toStored, type NewResult, type StudioResult } from '@/lib/studio/results';
+import { fillFraction, groupRuns, reduceResults, toStored, type NewResult, type StudioResult } from '@/lib/studio/results';
 import { Pop } from './Pop';
 
 export interface LookLite {
@@ -48,13 +48,15 @@ interface Draft {
   shape: string;
   lookId?: string;
   answers: Record<string, string>;
-  credit?: { title: string; by?: string; byUrl?: string };
+  credit?: { title: string; by?: string; byUrl?: string; image?: string; w?: number; h?: number };
 }
 
 const EMPTY: Draft = { text: '', engine: 'nano-banana', shape: '1:1', answers: {} };
 const DRAFT_KEY = 'uipg.studio.draft.v1';
 const RESULTS_KEY = 'uipg.studio.results.v1';
 export const INBOX_KEY = 'uipg.studio.inbox.v1';
+/** What the Factory hands over: takes, some of them already made on its card. */
+export type InboxItem = NewResult & { made?: boolean };
 const ENGINES = Object.keys(MODEL_NAMES) as ModelType[];
 
 /** Which chip raises which score axis, so the score can send you to the fix. */
@@ -100,6 +102,7 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [results, dispatch] = useReducer(reduceResults, [] as StudioResult[]);
   const [loaded, setLoaded] = useState(false);
+  const [fetching, setFetching] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [landed, setLanded] = useState<string | null>(null);
@@ -131,19 +134,21 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
       shape: app.shape,
       lookId: app.lookId,
       answers: app.answers ?? {},
-      credit: { title: app.title, by: app.by, byUrl: app.byUrl },
+      credit: { title: app.title, by: app.by, byUrl: app.byUrl, image: app.image, w: app.w, h: app.h },
     });
     textRef.current?.focus({ preventScroll: true });
   }, []);
 
   const loadApp = useCallback(
     async (id: string) => {
+      setFetching(true);
       try {
         const res = await fetch(`/api/studio/apps/${id}`);
         if (res.ok) applyApp((await res.json()) as StudioApp);
       } catch {
         /* offline: the box stays as it was */
       }
+      setFetching(false);
     },
     [applyApp],
   );
@@ -162,10 +167,18 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
         });
       }
     }
-    const inbox = readJson<NewResult[]>(sessionStorage, INBOX_KEY);
+    const inbox = readJson<InboxItem[]>(sessionStorage, INBOX_KEY);
     if (inbox?.length) {
       sessionStorage.removeItem(INBOX_KEY);
-      dispatch({ type: 'add', items: inbox, now: Date.now() });
+      dispatch({ type: 'add', items: inbox.map(({ made, ...item }) => (void made, item)), now: Date.now() });
+      // Pictures made on the Factory card were kept by id; they follow their prompts in.
+      for (const item of inbox) {
+        if (item.made) {
+          loadMedia(item.id).then((media) => {
+            if (media) dispatch({ type: 'adopt', id: item.id, media });
+          });
+        }
+      }
     }
     const pre = parsePrefill(new URLSearchParams(window.location.search));
     if (pre.text || pre.engine || pre.shape) {
@@ -236,45 +249,37 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
 
   const runMake = useCallback(
     async (r: Pick<StudioResult, 'id' | 'prompt' | 'engine' | 'shape' | 'kind'>) => {
-      const apiKey = readApiKey(r.engine);
-      const useFree = !apiKey && modelHasFreeTier(r.engine) && canUseFreeTier;
       dispatch({ type: 'start', id: r.id, now: Date.now() });
-      if (!apiKey && !useFree) {
-        dispatch({
-          type: 'fail',
-          id: r.id,
-          error: modelHasFreeTier(r.engine)
-            ? 'Free pictures are used up for today. Add your own key in Keys, or come back tomorrow.'
-            : `${MODEL_NAMES[r.engine]} needs your own key. Add it in Keys.`,
-        });
+      const out = await requestMake(r, canUseFreeTier);
+      if (!out.ok) {
+        dispatch({ type: 'fail', id: r.id, error: out.error });
         return;
       }
-      try {
-        // Same request the generate page sends, plus the shape where the route accepts one.
-        const res = await fetch(`/api/generate/${r.engine}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            prompt: r.prompt,
-            apiKey: apiKey || undefined,
-            useFreeMode: useFree,
-            ...getModelDefaults(r.engine),
-            ...shapeParams(r.engine, r.shape),
-          }),
-        });
-        const data = (await res.json().catch(() => ({}))) as { imageUrl?: string; videoUrl?: string; error?: string };
-        const media = data.imageUrl || data.videoUrl;
-        if (!res.ok || !media) throw new Error(data.error || 'Nothing came back. Try again.');
-        if (useFree) incrementUsage();
-        if (media.startsWith('data:')) saveMedia(r.id, media);
-        dispatch({ type: 'finish', id: r.id, media });
-        setLanded(r.id);
-      } catch (err) {
-        dispatch({ type: 'fail', id: r.id, error: err instanceof Error ? err.message : 'Nothing came back. Try again.' });
-      }
+      if (out.usedFree) incrementUsage();
+      if (out.media.startsWith('data:')) saveMedia(r.id, out.media);
+      dispatch({ type: 'finish', id: r.id, media: out.media });
+      setLanded(r.id);
     },
     [canUseFreeTier, incrementUsage],
   );
+
+  /** Make every unmade take of a set, two at a time, within what the free tier has left. */
+  const makeSet = (items: StudioResult[]) => {
+    const todo = items.filter((r) => r.status === 'slate' || r.status === 'failed');
+    if (todo.length === 0) return;
+    const engine = todo[0].engine;
+    const plan = planBatch(todo, { hasKey: !!readApiKey(engine), freeTier: modelHasFreeTier(engine), remaining });
+    if (plan.run.length === 0) {
+      say(modelHasFreeTier(engine) ? 'Free pictures are used up for today' : `${MODEL_NAMES[engine]} needs your key`);
+      return;
+    }
+    say(
+      plan.held.length
+        ? `Making ${plan.run.length}. ${plan.held.length} wait: that is today's free pictures.`
+        : `Making ${plan.run.length}`,
+    );
+    runPool(plan.run, 2, runMake);
+  };
 
   /** Save the prompt as a take (so work piles up), copy it, and make it if asked. */
   const commit = async (make: boolean) => {
@@ -374,7 +379,9 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
                               a.matched.slice(0, 3).join(', ')
                             ) : (
                               <>
-                                {AXIS_PROMPTS[axis].split('. ')[0]}.{' '}
+                                {a.matched.length > 0
+                                  ? `Found: ${a.matched.slice(0, 2).join(', ')}. One more detail lifts it. `
+                                  : `${AXIS_PROMPTS[axis].split('. ')[0]}. `}
                                 {chip && (
                                   <button type="button" onClick={() => toggle(chip)(true)}>
                                     {chip === 'look' ? 'Pick a look' : `Add ${AXIS_LABELS[axis].toLowerCase()}`}
@@ -438,7 +445,31 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
       </header>
 
       <main className="st-feed" aria-label="Results">
-        {loaded && results.length === 0 && (
+        {loaded && results.length === 0 && final && (
+          <div className="st-ready">
+            {draft.credit?.image && draft.credit.w && draft.credit.h && (
+              <Image
+                className="st-ready-pic"
+                src={draft.credit.image}
+                alt=""
+                width={draft.credit.w}
+                height={draft.credit.h}
+                style={{ '--r': (draft.credit.w / draft.credit.h).toFixed(3) } as CSSProperties}
+                sizes="(max-width: 767px) 44vw, 300px"
+                priority
+              />
+            )}
+            <div>
+              <p className="st-label">{draft.credit?.image ? 'Reference' : 'In the box'}</p>
+              <h2>{draft.credit?.title ?? 'Your shot'} is in the box.</h2>
+              <p>
+                {canMake ? 'Press Make to see your own version' : 'Press Copy to take the prompt'}, or change it first:
+                the chips swap one part at a time. It scores {score.total} of 30.
+              </p>
+            </div>
+          </div>
+        )}
+        {loaded && results.length === 0 && !final && !fetching && (
           <div className="st-empty">
             <h2>Write a shot in the box, or start from a finished one.</h2>
             <p>
@@ -465,20 +496,50 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
             </div>
           </div>
         )}
-        {loaded && results.length > 0 && (
-          <div className="st-wall">
-            {results.map((r) => (
-              <ResultTile
-                key={r.id}
-                r={r}
-                now={now}
-                selected={r.id === selected}
-                landed={r.id === landed}
-                onSelect={() => setSelected(r.id === selected ? null : r.id)}
-              />
-            ))}
-          </div>
-        )}
+        {loaded &&
+          groupRuns(results).map((run) => {
+            const tiles = (
+              <div className="st-wall">
+                {run.items.map((r) => (
+                  <ResultTile
+                    key={r.id}
+                    r={r}
+                    now={now}
+                    selected={r.id === selected}
+                    landed={r.id === landed}
+                    onSelect={() => setSelected(r.id === selected ? null : r.id)}
+                  />
+                ))}
+              </div>
+            );
+            if (!run.set) return <div key={run.items[0].id} className="st-run">{tiles}</div>;
+            const done = run.items.filter((r) => r.status === 'done').length;
+            const busy = run.items.some((r) => r.status === 'making');
+            const left = run.items.length - done;
+            const engine = run.items[0].engine;
+            const able = !!readApiKey(engine) || (modelHasFreeTier(engine) && canUseFreeTier);
+            return (
+              <section key={run.set.id + run.items[0].id} className="st-run is-set" aria-label={`Set: ${run.set.name}`}>
+                <header className="st-run-head">
+                  <h2>{run.set.name}</h2>
+                  <span className="st-num">
+                    {done} of {run.items.length} made
+                  </span>
+                  {left > 0 &&
+                    (able ? (
+                      <button type="button" className="st-btn st-btn-sm st-btn-go" onClick={() => makeSet(run.items)} disabled={busy}>
+                        {busy ? 'Making' : done > 0 ? `Make the other ${left}` : `Make all ${left}`}
+                      </button>
+                    ) : (
+                      <Link href="/settings" className="st-btn st-btn-sm">
+                        Add key to make
+                      </Link>
+                    ))}
+                </header>
+                {tiles}
+              </section>
+            );
+          })}
       </main>
 
       {picked && (
@@ -690,8 +751,8 @@ export function Workspace({ looks, starters }: { looks: LookLite[]; starters: St
               Copy
             </button>
             {canMake ? (
-              <button type="button" className="st-btn st-btn-go st-only-desk" onClick={() => commit(true)} disabled={!final}>
-                Make <span className="st-kbd" aria-hidden="true">⌘↵</span>
+              <button type="button" className="st-btn st-btn-go st-only-desk" onClick={() => commit(true)} disabled={!final} title="Ctrl or Cmd + Enter">
+                Make
               </button>
             ) : (
               <Link href="/settings" className="st-btn" title={`${MODEL_NAMES[draft.engine]} needs your own key to make here`}>
@@ -833,7 +894,7 @@ function ResultTile({
             // eslint-disable-next-line @next/next/no-img-element -- a data URL from the generate route; nothing for the optimizer to do
             <img className="st-res-media" src={r.media} alt="" />
           )}
-          <span className="st-res-tag">{take(r.n)}</span>
+          <span className="st-res-tag">{r.set && r.title ? r.title : take(r.n)}</span>
         </>
       ) : (
         <span className="st-slate">
@@ -847,7 +908,8 @@ function ResultTile({
               <span>{r.score}/30</span>
             )}
           </span>
-          <span className="st-slate-text">{r.prompt}</span>
+          {r.title && <span className="st-slate-title">{r.title}</span>}
+          <span className={`st-slate-text${r.title ? ' is-sub' : ''}`}>{r.prompt}</span>
           {r.status === 'failed' && <span className="st-res-err">{r.error}</span>}
           <span className="st-slate-meta">
             {MODEL_NAMES[r.engine]} · {r.shape}
