@@ -92,7 +92,7 @@ export interface SentencePart {
   key?: string;
 }
 
-const LEAD: Record<string, string> = {
+export const LEAD: Record<string, string> = {
   'subject.description': '',
   'environment.location': 'in ',
   'lighting.source': 'lit by ',
@@ -100,12 +100,17 @@ const LEAD: Record<string, string> = {
   'motion.camera': 'camera: ',
   'color.grade': '',
 };
-const TAIL: Record<string, string> = { 'color.grade': ' color grade' };
+export const TAIL: Record<string, string> = { 'color.grade': ' color grade' };
 
 /** Lower-case the first letter unless the word is an acronym ("NYC") or a single capital ("I"). */
-function soften(text: string, first: boolean): string {
+export function soften(text: string, first: boolean): string {
   if (first || text.length < 2) return text;
   return text[1] === text[1].toLowerCase() ? text[0].toLowerCase() + text.slice(1) : text;
+}
+
+/** One answer as the clause it becomes in the sentence: "lit by soft window light from left". */
+export function tapPhrase(key: string, value: string, first: boolean): string {
+  return (LEAD[key] ?? '') + soften(value, first && !LEAD[key]) + (TAIL[key] ?? '');
 }
 
 /**

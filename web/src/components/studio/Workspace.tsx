@@ -1,0 +1,975 @@
+'use client';
+
+/**
+ * The workspace. Results fill the middle, newest first. The prompt box sits
+ * at the bottom with the engine, shape and look on it; the guided questions
+ * are chips on the box that open in place; the scorer is a number on the box
+ * that explains itself when pressed. Picking a result opens its details on
+ * the right.
+ */
+import Image from 'next/image';
+import Link from 'next/link';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type CSSProperties } from 'react';
+import type { ModelType } from '@/context/WizardContext';
+import { useFreeTier } from '@/hooks/useFreeTier';
+import { modelHasFreeTier, readApiKey } from '@/lib/api-key-resolver';
+import { MODEL_KIND, MODEL_NAMES, MODEL_PROVIDERS, isValidModel } from '@/lib/models';
+import { AXIS_LABELS, AXIS_PROMPTS, SHOT_AXES, TIER_BLURBS, TIER_LABELS, scoreShot, type ShotAxis } from '@/lib/shot-grammar';
+import { tapQuestions, type TapQuestion } from '@/lib/tap-questions';
+import { getModelDefaults } from '@/lib/user-settings';
+import type { StudioApp, StudioTile } from '@/lib/studio/apps';
+import {
+  DEFAULT_SHAPE,
+  SHAPES,
+  additions,
+  applyAnswer,
+  coerceShape,
+  finalPrompt,
+  isShape,
+  liveAnswers,
+  shapeParams,
+  shapesFor,
+} from '@/lib/studio/compose';
+import { dropMedia, loadMedia, saveMedia } from '@/lib/studio/media-store';
+import { parsePrefill } from '@/lib/studio/prefill';
+import { fillFraction, reduceResults, toStored, type NewResult, type StudioResult } from '@/lib/studio/results';
+import { Pop } from './Pop';
+
+export interface LookLite {
+  id: string;
+  name: string;
+  image: string;
+  phrase: string;
+}
+
+interface Draft {
+  text: string;
+  engine: ModelType;
+  shape: string;
+  lookId?: string;
+  answers: Record<string, string>;
+  credit?: { title: string; by?: string; byUrl?: string };
+}
+
+const EMPTY: Draft = { text: '', engine: 'nano-banana', shape: '1:1', answers: {} };
+const DRAFT_KEY = 'uipg.studio.draft.v1';
+const RESULTS_KEY = 'uipg.studio.results.v1';
+export const INBOX_KEY = 'uipg.studio.inbox.v1';
+const ENGINES = Object.keys(MODEL_NAMES) as ModelType[];
+
+/** Which chip raises which score axis, so the score can send you to the fix. */
+const AXIS_CHIP: Record<ShotAxis, string | null> = {
+  subject: 'subject.description',
+  setting: 'environment.location',
+  light: 'lighting.source',
+  camera: 'camera.lens',
+  grade: 'color.grade',
+  mood: 'look',
+};
+
+function readJson<T>(store: Storage, key: string): T | null {
+  try {
+    const raw = store.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+function newId(): string {
+  return typeof crypto !== 'undefined' && crypto.randomUUID
+    ? crypto.randomUUID()
+    : `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function ratioOf(shape: string): number {
+  const s = SHAPES.find((x) => x.id === shape) ?? SHAPES[0];
+  return s.w / s.h;
+}
+
+function ShapeGlyph({ shape }: { shape: string }) {
+  const r = ratioOf(shape);
+  const w = r >= 1 ? 16 : Math.round(16 * r);
+  const h = r >= 1 ? Math.round(16 / r) : 16;
+  return <i className="st-shape-glyph" style={{ width: w, height: h }} aria-hidden="true" />;
+}
+
+const take = (n: number) => `Take ${String(n).padStart(2, '0')}`;
+
+export function Workspace({ looks, starters }: { looks: LookLite[]; starters: StudioTile[] }) {
+  const [draft, setDraft] = useState<Draft>(EMPTY);
+  const [results, dispatch] = useReducer(reduceResults, [] as StudioResult[]);
+  const [loaded, setLoaded] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [landed, setLanded] = useState<string | null>(null);
+  const [toast, setToast] = useState('');
+  const [now, setNow] = useState(0);
+  const [hasKey, setHasKey] = useState(false);
+  const [own, setOwn] = useState('');
+  const textRef = useRef<HTMLTextAreaElement>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { canUseFreeTier, remaining, limit, incrementUsage } = useFreeTier();
+
+  const kind = MODEL_KIND[draft.engine];
+  const questions = useMemo(() => tapQuestions(kind), [kind]);
+  const look = looks.find((l) => l.id === draft.lookId);
+  const sendable = { text: draft.text, engine: draft.engine, shape: draft.shape, lookPhrase: look?.phrase };
+  const final = finalPrompt(sendable);
+  const adds = additions(sendable);
+  const score = useMemo(() => scoreShot(final), [final]);
+  const live = liveAnswers(draft.text, draft.answers);
+  const free = modelHasFreeTier(draft.engine) && canUseFreeTier;
+  const canMake = hasKey || free;
+  const picked = results.find((r) => r.id === selected) ?? null;
+  const making = results.some((r) => r.status === 'making');
+
+  const applyApp = useCallback((app: StudioApp) => {
+    setDraft({
+      text: app.text,
+      engine: app.engine,
+      shape: app.shape,
+      lookId: app.lookId,
+      answers: app.answers ?? {},
+      credit: { title: app.title, by: app.by, byUrl: app.byUrl },
+    });
+    textRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  const loadApp = useCallback(
+    async (id: string) => {
+      try {
+        const res = await fetch(`/api/studio/apps/${id}`);
+        if (res.ok) applyApp((await res.json()) as StudioApp);
+      } catch {
+        /* offline: the box stays as it was */
+      }
+    },
+    [applyApp],
+  );
+
+  // Restore the last session, take in anything the Factory sent, then apply a link's prefill.
+  useEffect(() => {
+    let d = readJson<Draft>(localStorage, DRAFT_KEY) ?? EMPTY;
+    if (!isValidModel(d.engine)) d = EMPTY;
+    if (!isShape(d.shape)) d = { ...d, shape: DEFAULT_SHAPE[MODEL_KIND[d.engine]] };
+    const stored = readJson<StudioResult[]>(localStorage, RESULTS_KEY) ?? [];
+    dispatch({ type: 'load', items: stored.filter((r) => isValidModel(r.engine)) });
+    for (const r of stored) {
+      if (r.status === 'done' && !r.media) {
+        loadMedia(r.id).then((media) => {
+          if (media) dispatch({ type: 'restore', id: r.id, media });
+        });
+      }
+    }
+    const inbox = readJson<NewResult[]>(sessionStorage, INBOX_KEY);
+    if (inbox?.length) {
+      sessionStorage.removeItem(INBOX_KEY);
+      dispatch({ type: 'add', items: inbox, now: Date.now() });
+    }
+    const pre = parsePrefill(new URLSearchParams(window.location.search));
+    if (pre.text || pre.engine || pre.shape) {
+      const engine = pre.engine ?? d.engine;
+      d = {
+        text: pre.text ?? d.text,
+        engine,
+        shape: coerceShape(engine, pre.shape ?? d.shape),
+        answers: pre.text ? {} : d.answers,
+        lookId: pre.text ? undefined : d.lookId,
+      };
+    }
+    setDraft(d);
+    setLoaded(true);
+    if (pre.app) loadApp(pre.app);
+    // The prefill is applied once; a reload should not wipe what was typed since.
+    if (window.location.search) window.history.replaceState(null, '', '/studio');
+  }, [loadApp]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    } catch {
+      /* storage full or private mode */
+    }
+  }, [draft, loaded]);
+  useEffect(() => {
+    if (!loaded) return;
+    try {
+      localStorage.setItem(RESULTS_KEY, JSON.stringify(toStored(results)));
+    } catch {
+      /* storage full or private mode */
+    }
+  }, [results, loaded]);
+
+  useEffect(() => setHasKey(!!readApiKey(draft.engine)), [draft.engine]);
+
+  // One clock for every pending tile.
+  useEffect(() => {
+    if (!making) return;
+    setNow(Date.now());
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [making]);
+
+  useEffect(() => {
+    if (!picked) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setSelected(null);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [picked]);
+
+  const say = (message: string) => {
+    setToast(message);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(''), 2400);
+  };
+
+  const copyText = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const runMake = useCallback(
+    async (r: Pick<StudioResult, 'id' | 'prompt' | 'engine' | 'shape' | 'kind'>) => {
+      const apiKey = readApiKey(r.engine);
+      const useFree = !apiKey && modelHasFreeTier(r.engine) && canUseFreeTier;
+      dispatch({ type: 'start', id: r.id, now: Date.now() });
+      if (!apiKey && !useFree) {
+        dispatch({
+          type: 'fail',
+          id: r.id,
+          error: modelHasFreeTier(r.engine)
+            ? 'Free pictures are used up for today. Add your own key in Keys, or come back tomorrow.'
+            : `${MODEL_NAMES[r.engine]} needs your own key. Add it in Keys.`,
+        });
+        return;
+      }
+      try {
+        // Same request the generate page sends, plus the shape where the route accepts one.
+        const res = await fetch(`/api/generate/${r.engine}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            prompt: r.prompt,
+            apiKey: apiKey || undefined,
+            useFreeMode: useFree,
+            ...getModelDefaults(r.engine),
+            ...shapeParams(r.engine, r.shape),
+          }),
+        });
+        const data = (await res.json().catch(() => ({}))) as { imageUrl?: string; videoUrl?: string; error?: string };
+        const media = data.imageUrl || data.videoUrl;
+        if (!res.ok || !media) throw new Error(data.error || 'Nothing came back. Try again.');
+        if (useFree) incrementUsage();
+        if (media.startsWith('data:')) saveMedia(r.id, media);
+        dispatch({ type: 'finish', id: r.id, media });
+        setLanded(r.id);
+      } catch (err) {
+        dispatch({ type: 'fail', id: r.id, error: err instanceof Error ? err.message : 'Nothing came back. Try again.' });
+      }
+    },
+    [canUseFreeTier, incrementUsage],
+  );
+
+  /** Save the prompt as a take (so work piles up), copy it, and make it if asked. */
+  const commit = async (make: boolean) => {
+    if (!final) {
+      textRef.current?.focus();
+      return;
+    }
+    const id = newId();
+    const item: NewResult = {
+      id,
+      prompt: final,
+      engine: draft.engine,
+      shape: draft.shape,
+      kind,
+      score: score.total,
+      look: look?.name,
+      title: draft.credit?.title,
+      by: draft.credit?.by && draft.credit.byUrl ? { name: draft.credit.by, url: draft.credit.byUrl } : undefined,
+    };
+    const n = results.reduce((max, r) => Math.max(max, r.n), 0) + 1;
+    dispatch({ type: 'add', items: [item], now: Date.now() });
+    if (make) {
+      say(`${take(n)} is being made`);
+      runMake(item);
+    } else {
+      say((await copyText(final)) ? `Copied. Saved as ${take(n).toLowerCase()}.` : `Saved as ${take(n).toLowerCase()}.`);
+    }
+  };
+
+  const setAnswer = (key: string, value: string) => {
+    setDraft((d) => {
+      const answers = { ...d.answers };
+      const text = applyAnswer(d.text, key, liveAnswers(d.text, d.answers)[key], value);
+      if (value.trim()) answers[key] = value.trim();
+      else delete answers[key];
+      return { ...d, text, answers };
+    });
+  };
+
+  const setEngine = (engine: ModelType) => {
+    setDraft((d) => ({ ...d, engine, shape: coerceShape(engine, d.shape) }));
+    setOpen(null);
+  };
+
+  const reuse = (r: StudioResult) => {
+    setDraft({ text: r.prompt, engine: r.engine, shape: coerceShape(r.engine, r.shape), answers: {} });
+    setSelected(null);
+    textRef.current?.focus();
+  };
+
+  const remove = (r: StudioResult) => {
+    dispatch({ type: 'remove', id: r.id });
+    dropMedia(r.id);
+    setSelected(null);
+  };
+
+  const toggle = (name: string) => (next: boolean) => {
+    setOwn('');
+    setOpen(next ? name : null);
+  };
+
+  // The score is on the box twice in markup (beside the prompt on phones, in the settings row on desktop); CSS shows one.
+  const scorePop = (openKey: string, className: string) => (
+            <Pop
+              label="Shot score"
+              title={final ? `Shot score ${score.total} of 30 · ${TIER_LABELS[score.tier].toLowerCase()}` : 'Shot score'}
+              wide
+              open={open === openKey}
+              onOpenChange={toggle(openKey)}
+              className={className}
+              triggerClass={`st-score${score.total < 9 ? ' is-low' : ''}`}
+              triggerLabel={final ? `Shot score ${score.total} of 30. Press for the breakdown.` : 'Shot score. Write a prompt first.'}
+              trigger={
+                <>
+                  {final ? score.total : '–'}
+                  <small>/30</small>
+                </>
+              }
+            >
+              {final ? (
+                <>
+                  <p className="st-pop-teach">{TIER_BLURBS[score.tier]}</p>
+                  <ul className="st-axes">
+                    {SHOT_AXES.map((axis) => {
+                      const a = score.axes[axis];
+                      const chip = AXIS_CHIP[axis];
+                      return (
+                        <li key={axis} className="st-axis">
+                          <span className="st-axis-name">{AXIS_LABELS[axis]}</span>
+                          <span className="st-pips" role="img" aria-label={`${a.score} of 5`}>
+                            {[1, 2, 3, 4, 5].map((i) => (
+                              <i key={i} className={i <= a.score ? 'on' : undefined} />
+                            ))}
+                          </span>
+                          <span className="st-axis-note">
+                            {a.score >= 4 ? (
+                              a.matched.slice(0, 3).join(', ')
+                            ) : (
+                              <>
+                                {AXIS_PROMPTS[axis].split('. ')[0]}.{' '}
+                                {chip && (
+                                  <button type="button" onClick={() => toggle(chip)(true)}>
+                                    {chip === 'look' ? 'Pick a look' : `Add ${AXIS_LABELS[axis].toLowerCase()}`}
+                                  </button>
+                                )}
+                              </>
+                            )}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  {score.modifiers.length > 0 && (
+                    <ul className="st-mods">
+                      {score.modifiers.map((m) => (
+                        <li key={m.label}>
+                          <span className="st-num">{m.delta > 0 ? `+${m.delta}` : m.delta}</span> {m.label}: {m.reason}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              ) : (
+                <p className="st-pop-teach">Six things make a shot: subject, setting, light, camera, grade and mood. Write a prompt and each gets up to 5 points.</p>
+              )}
+              <p className="st-fine">Scored on the words, on this device, against 1,070 prompts from the library. Nothing is sent.</p>
+            </Pop>
+  );
+
+  const tierLine = hasKey
+    ? 'Using your key'
+    : modelHasFreeTier(draft.engine)
+      ? `${remaining} of ${limit} free pictures left today`
+      : 'This engine needs your key';
+
+  return (
+    <div className={`st-work${picked ? ' has-detail' : ''}`}>
+      <header className="st-bar">
+        <h1>Create</h1>
+        <span className="st-bar-credit">
+          {draft.credit ? (
+            <>
+              {draft.credit.title}
+              {draft.credit.by && draft.credit.byUrl && (
+                <>
+                  {' · prompt by '}
+                  <a href={draft.credit.byUrl} target="_blank" rel="noopener noreferrer">
+                    {draft.credit.by}
+                  </a>
+                </>
+              )}
+            </>
+          ) : (
+            loaded && results.length > 0 && `${results.length} ${results.length === 1 ? 'take' : 'takes'}`
+          )}
+        </span>
+        <span className="st-bar-right">
+          <span className="st-only-desk">{loaded ? tierLine : ''}</span>
+          <Link href="/settings">Keys</Link>
+        </span>
+      </header>
+
+      <main className="st-feed" aria-label="Results">
+        {loaded && results.length === 0 && (
+          <div className="st-empty">
+            <h2>Write a shot in the box, or start from a finished one.</h2>
+            <p>
+              Each prompt you copy or make lands here as a take, newest first. Nothing leaves this browser until you
+              press Make.
+            </p>
+            <p className="st-label">Starters</p>
+            <div className="st-wall is-small">
+              {starters.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className="st-tile"
+                  style={{ '--r': (t.w / t.h).toFixed(3) } as CSSProperties}
+                  onClick={() => loadApp(t.id)}
+                  aria-label={`Start from ${t.title}`}
+                >
+                  <Image src={t.image} alt="" width={t.w} height={t.h} sizes="(max-width: 767px) 40vw, 220px" />
+                  <span className="st-tile-cap">
+                    <span className="st-tile-name">{t.title}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {loaded && results.length > 0 && (
+          <div className="st-wall">
+            {results.map((r) => (
+              <ResultTile
+                key={r.id}
+                r={r}
+                now={now}
+                selected={r.id === selected}
+                landed={r.id === landed}
+                onSelect={() => setSelected(r.id === selected ? null : r.id)}
+              />
+            ))}
+          </div>
+        )}
+      </main>
+
+      {picked && (
+        <Detail
+          r={picked}
+          onClose={() => setSelected(null)}
+          onCopy={async () => say((await copyText(picked.prompt)) ? 'Copied' : 'Could not copy')}
+          onReuse={() => reuse(picked)}
+          onMake={() => runMake(picked)}
+          onRemove={() => remove(picked)}
+          canMake={!!readApiKey(picked.engine) || (modelHasFreeTier(picked.engine) && canUseFreeTier)}
+        />
+      )}
+
+      <div className="st-dock">
+        <div className="st-box">
+          {toast && (
+            <span className="st-toast" role="status">
+              {toast}
+            </span>
+          )}
+
+          <div className="st-chips" role="group" aria-label="Guided questions">
+            {questions.map((q) => (
+              <ChipPop
+                key={q.key}
+                q={q}
+                value={live[q.key]}
+                open={open === q.key}
+                onOpenChange={toggle(q.key)}
+                own={own}
+                setOwn={setOwn}
+                onPick={(v) => {
+                  setAnswer(q.key, v);
+                  setOpen(null);
+                  textRef.current?.focus({ preventScroll: true });
+                }}
+              />
+            ))}
+          </div>
+
+          <div className="st-box-text">
+            <textarea
+              ref={textRef}
+              className="st-text"
+              value={draft.text}
+              onChange={(e) => setDraft((d) => ({ ...d, text: e.target.value }))}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                  e.preventDefault();
+                  commit(canMake);
+                }
+              }}
+              placeholder="Describe the shot, or tap the chips above"
+              aria-label="Prompt"
+              maxLength={6000}
+            />
+            <span className="st-box-side">
+              {scorePop('score-phone', '')}
+              <button type="button" className="st-btn st-btn-go" onClick={() => commit(canMake)} disabled={!final}>
+                {canMake ? 'Make' : 'Copy'}
+              </button>
+            </span>
+          </div>
+
+          <div className="st-box-row">
+            <Pop
+              label="Engine"
+              open={open === 'engine'}
+              onOpenChange={toggle('engine')}
+              triggerClass="st-pill"
+              triggerLabel={`Engine: ${MODEL_NAMES[draft.engine]}`}
+              trigger={
+                <>
+                  <span>{MODEL_NAMES[draft.engine]}</span>
+                  <i className="st-caret" aria-hidden="true">▾</i>
+                </>
+              }
+            >
+              {(['image', 'video'] as const).map((group) => (
+                <div key={group}>
+                  <p className="st-group-label">{group === 'image' ? 'Image' : 'Video'}</p>
+                  <ul className="st-opts">
+                    {ENGINES.filter((e) => MODEL_KIND[e] === group).map((e) => (
+                      <li key={e}>
+                        <button type="button" className="st-opt" aria-pressed={e === draft.engine} onClick={() => setEngine(e)}>
+                          <span>
+                            {MODEL_NAMES[e]}
+                            <small>{MODEL_PROVIDERS[e]}</small>
+                          </span>
+                          <EngineTag engine={e} />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+              <p className="st-fine">
+                Every engine writes and scores prompts. Making a picture here needs a key, except Nano Banana Pro, which
+                is free to try. <Link href="/settings">Add keys</Link>
+              </p>
+            </Pop>
+
+            <Pop
+              label="Shape"
+              open={open === 'shape'}
+              onOpenChange={toggle('shape')}
+              triggerClass="st-pill"
+              triggerLabel={`Shape: ${draft.shape}`}
+              trigger={
+                <>
+                  <ShapeGlyph shape={draft.shape} />
+                  <span className="st-num">{draft.shape}</span>
+                </>
+              }
+            >
+              <ul className="st-opts">
+                {shapesFor(draft.engine).map((s) => (
+                  <li key={s.id}>
+                    <button
+                      type="button"
+                      className="st-opt"
+                      aria-pressed={s.id === draft.shape}
+                      onClick={() => {
+                        setDraft((d) => ({ ...d, shape: s.id }));
+                        setOpen(null);
+                      }}
+                    >
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                        <span style={{ width: 18, display: 'grid', placeItems: 'center' }}>
+                          <ShapeGlyph shape={s.id} />
+                        </span>
+                        {s.label}
+                      </span>
+                      <span className="st-opt-tag">{s.id}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {kind === 'video' && <p className="st-fine">{MODEL_NAMES[draft.engine]} makes these shapes only.</p>}
+            </Pop>
+
+            <Pop
+              label="Look"
+              wide
+              open={open === 'look'}
+              onOpenChange={toggle('look')}
+              triggerClass="st-pill"
+              triggerLabel={`Look: ${look?.name ?? 'none'}`}
+              trigger={
+                <>
+                  {look ? (
+                    <Image className="st-pill-thumb" src={look.image} alt="" width={40} height={40} />
+                  ) : (
+                    <i className="st-chip-plus" aria-hidden="true">+</i>
+                  )}
+                  <span className={look ? 'st-only-desk' : undefined}>{look?.name ?? 'Look'}</span>
+                </>
+              }
+            >
+              <p className="st-pop-teach">A look adds its light quality, grain and reference to the end of your prompt.</p>
+              <div className="st-looks">
+                <button
+                  type="button"
+                  className="st-look st-look-none"
+                  aria-pressed={!look}
+                  onClick={() => {
+                    setDraft((d) => ({ ...d, lookId: undefined }));
+                    setOpen(null);
+                  }}
+                >
+                  No look
+                </button>
+                {looks.map((l) => (
+                  <button
+                    key={l.id}
+                    type="button"
+                    className="st-look"
+                    aria-pressed={l.id === draft.lookId}
+                    onClick={() => {
+                      setDraft((d) => ({ ...d, lookId: l.id }));
+                      setOpen(null);
+                    }}
+                  >
+                    <Image src={l.image} alt="" width={120} height={120} sizes="120px" />
+                    <span>{l.name}</span>
+                  </button>
+                ))}
+              </div>
+            </Pop>
+
+            <span className="st-adds st-grow" aria-live="polite">
+              {final && adds.length > 0 && (
+                <>
+                  Adds: <b>{adds.join(' · ')}</b>
+                </>
+              )}
+            </span>
+
+            {scorePop('score', 'st-only-desk')}
+
+            <button type="button" className="st-btn" onClick={() => commit(false)} disabled={!final}>
+              Copy
+            </button>
+            {canMake ? (
+              <button type="button" className="st-btn st-btn-go st-only-desk" onClick={() => commit(true)} disabled={!final}>
+                Make <span className="st-kbd" aria-hidden="true">⌘↵</span>
+              </button>
+            ) : (
+              <Link href="/settings" className="st-btn st-only-desk" title={`${MODEL_NAMES[draft.engine]} needs your own key to make here`}>
+                Add key to make
+              </Link>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function EngineTag({ engine }: { engine: ModelType }) {
+  // Read on render: the list only exists while the popover is open, in the browser.
+  const key = !!readApiKey(engine);
+  if (key) return <span className="st-opt-tag">Key saved</span>;
+  if (modelHasFreeTier(engine)) return <span className="st-opt-tag is-free">Free to try</span>;
+  return <span className="st-opt-tag">Needs key</span>;
+}
+
+function ChipPop({
+  q,
+  value,
+  open,
+  onOpenChange,
+  onPick,
+  own,
+  setOwn,
+}: {
+  q: TapQuestion;
+  value?: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onPick: (value: string) => void;
+  own: string;
+  setOwn: (v: string) => void;
+}) {
+  return (
+    <Pop
+      label={q.eyebrow}
+      title={q.ask}
+      open={open}
+      onOpenChange={onOpenChange}
+      triggerClass={`st-chip${value ? ' is-set' : ''}`}
+      triggerLabel={value ? `${q.eyebrow}: ${value}. Change.` : `Add ${q.eyebrow.toLowerCase()}`}
+      trigger={
+        value ? (
+          <>
+            <b>{q.eyebrow}</b>
+            <span className="st-chip-val">{value}</span>
+          </>
+        ) : (
+          <>
+            <i className="st-chip-plus" aria-hidden="true">+</i>
+            {q.eyebrow}
+          </>
+        )
+      }
+    >
+      <p className="st-pop-teach">{q.teach}</p>
+      <ul className="st-opts">
+        {q.options.map((o) => (
+          <li key={o}>
+            <button type="button" className="st-opt" aria-pressed={o === value} onClick={() => onPick(o)}>
+              {o}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <form
+        className="st-pop-own"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (own.trim()) onPick(own.trim());
+        }}
+      >
+        <input
+          className="st-input"
+          value={own}
+          onChange={(e) => setOwn(e.target.value)}
+          placeholder="Or type your own"
+          aria-label={`Your own ${q.eyebrow.toLowerCase()}`}
+          maxLength={200}
+        />
+        <button type="submit" className="st-btn st-btn-sm" disabled={!own.trim()}>
+          Add
+        </button>
+      </form>
+      <div className="st-pop-foot">
+        <button
+          type="button"
+          className="st-btn st-btn-sm"
+          onClick={() => onPick(q.options[Math.floor(Math.random() * q.options.length)])}
+        >
+          Surprise me
+        </button>
+        {value && (
+          <button type="button" className="st-btn st-btn-sm" onClick={() => onPick('')}>
+            Clear
+          </button>
+        )}
+      </div>
+    </Pop>
+  );
+}
+
+function ResultTile({
+  r,
+  now,
+  selected,
+  landed,
+  onSelect,
+}: {
+  r: StudioResult;
+  now: number;
+  selected: boolean;
+  landed: boolean;
+  onSelect: () => void;
+}) {
+  const elapsed = r.status === 'making' && r.startedAt && now ? Math.max(0, now - r.startedAt) : 0;
+  const shown = r.status === 'done' && r.media;
+  return (
+    <button
+      type="button"
+      className={`st-res${landed ? ' is-landed' : ''}`}
+      style={{ '--r': ratioOf(r.shape).toFixed(3) } as CSSProperties}
+      aria-pressed={selected}
+      aria-label={`${take(r.n)}, ${MODEL_NAMES[r.engine]}, ${
+        r.status === 'making' ? 'being made' : r.status === 'failed' ? 'failed' : shown ? r.kind : 'prompt'
+      }. ${r.prompt.slice(0, 80)}`}
+      onClick={onSelect}
+    >
+      {shown ? (
+        <>
+          {r.kind === 'video' ? (
+            <video className="st-res-media" src={r.media} muted loop playsInline preload="metadata" />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element -- a data URL from the generate route; nothing for the optimizer to do
+            <img className="st-res-media" src={r.media} alt="" />
+          )}
+          <span className="st-res-tag">{take(r.n)}</span>
+        </>
+      ) : (
+        <span className="st-slate">
+          <span className="st-slate-top">
+            <span>{take(r.n).toUpperCase()}</span>
+            {r.status === 'making' ? (
+              <span className="st-res-status" role="status">
+                Making · {Math.round(elapsed / 1000)}s
+              </span>
+            ) : (
+              <span>{r.score}/30</span>
+            )}
+          </span>
+          <span className="st-slate-text">{r.prompt}</span>
+          {r.status === 'failed' && <span className="st-res-err">{r.error}</span>}
+          <span className="st-slate-meta">
+            {MODEL_NAMES[r.engine]} · {r.shape}
+            {r.look ? ` · ${r.look}` : ''}
+          </span>
+        </span>
+      )}
+      {r.status === 'making' && (
+        <span className="st-res-fill" style={{ height: `${Math.round(fillFraction(elapsed, r.kind) * 100)}%` }} />
+      )}
+    </button>
+  );
+}
+
+function Detail({
+  r,
+  onClose,
+  onCopy,
+  onReuse,
+  onMake,
+  onRemove,
+  canMake,
+}: {
+  r: StudioResult;
+  onClose: () => void;
+  onCopy: () => void;
+  onReuse: () => void;
+  onMake: () => void;
+  onRemove: () => void;
+  canMake: boolean;
+}) {
+  const head = useRef<HTMLHeadingElement>(null);
+  useEffect(() => head.current?.focus({ preventScroll: true }), [r.id]);
+  const shown = r.status === 'done' && r.media;
+
+  const toEditor = () => {
+    // The blur editor reads the same slot the generate result page fills.
+    try {
+      localStorage.setItem(
+        'generationResult',
+        JSON.stringify({ prompt: r.prompt, result: { imageUrl: r.media }, model: r.engine, timestamp: r.at }),
+      );
+    } catch {
+      /* too large for storage: the editor opens empty and takes an upload */
+    }
+  };
+
+  return (
+    <aside className="st-detail" aria-label={`${take(r.n)} details`}>
+      <div className="st-detail-head">
+        <h2 ref={head} tabIndex={-1}>
+          {take(r.n)}
+          {r.title ? ` · ${r.title}` : ''}
+        </h2>
+        <button type="button" className="st-pop-close" onClick={onClose} aria-label="Close details">
+          ×
+        </button>
+      </div>
+      {shown && (
+        <div className="st-detail-view" style={{ aspectRatio: ratioOf(r.shape) }}>
+          {r.kind === 'video' ? (
+            <video src={r.media} controls loop playsInline />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element -- data URL result
+            <img src={r.media} alt={r.prompt.slice(0, 120)} />
+          )}
+        </div>
+      )}
+      <p className="st-detail-meta">
+        {MODEL_NAMES[r.engine]} · {r.shape}
+        {r.look ? ` · ${r.look}` : ''} · score <span className="st-num">{r.score}/30</span>
+        {r.by && (
+          <>
+            <br />
+            Prompt by{' '}
+            <a href={r.by.url} target="_blank" rel="noopener noreferrer">
+              {r.by.name}
+            </a>
+          </>
+        )}
+        {r.status === 'failed' && (
+          <>
+            <br />
+            <span className="st-res-err">{r.error}</span>
+          </>
+        )}
+        {r.status === 'done' && !r.media && (
+          <>
+            <br />
+            The picture was not kept by this browser. The prompt is below.
+          </>
+        )}
+      </p>
+      <pre className="st-detail-prompt" tabIndex={0} aria-label="Full prompt">
+        {r.prompt}
+      </pre>
+      <div className="st-detail-actions">
+        <button type="button" className="st-btn st-btn-sm" onClick={onCopy}>
+          Copy prompt
+        </button>
+        <button type="button" className="st-btn st-btn-sm" onClick={onReuse}>
+          Reuse in box
+        </button>
+        {r.status !== 'making' &&
+          !shown &&
+          (canMake ? (
+            <button type="button" className="st-btn st-btn-sm st-btn-go" onClick={onMake}>
+              {r.status === 'failed' ? 'Try again' : 'Make'}
+            </button>
+          ) : (
+            <Link href="/settings" className="st-btn st-btn-sm">
+              Add key to make
+            </Link>
+          ))}
+        {shown && (
+          <a className="st-btn st-btn-sm" href={r.media} download={`take-${r.n}.${r.kind === 'video' ? 'mp4' : 'png'}`}>
+            Download
+          </a>
+        )}
+        {shown && r.kind === 'image' && (
+          <Link className="st-btn st-btn-sm" href="/blur-face-in-photo?from=result" onClick={toEditor}>
+            Blur a face
+          </Link>
+        )}
+        <button type="button" className="st-btn st-btn-sm" onClick={onRemove}>
+          Delete
+        </button>
+      </div>
+    </aside>
+  );
+}

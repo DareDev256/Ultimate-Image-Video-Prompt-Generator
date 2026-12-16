@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import localFont from "next/font/local";
 import "./globals.css";
+import "./studio.css";
 import { Analytics } from "@vercel/analytics/next";
 import { WebsiteJsonLd } from "@/components/seo/JsonLd";
 import { SITE_URL, SITE_NAME, SITE_DESCRIPTION } from "@/lib/site-config";
@@ -56,13 +58,35 @@ export const metadata: Metadata = {
   },
 };
 
+// Self-hosted (SIL OFL) so first paint does not wait on a third-party
+// stylesheet, and the fallback is size-matched so text does not jump.
+const interTight = localFont({
+  src: "./fonts/inter-tight-latin-wght-normal.woff2",
+  variable: "--font-inter-tight",
+  weight: "100 900",
+  display: "swap",
+});
+const inter = localFont({
+  src: "./fonts/inter-latin-wght-normal.woff2",
+  variable: "--font-inter",
+  weight: "100 900",
+  display: "swap",
+});
+const jetbrains = localFont({
+  src: "./fonts/jetbrains-mono-latin-wght-normal.woff2",
+  variable: "--font-jetbrains",
+  weight: "100 800",
+  display: "swap",
+  preload: false,
+});
+
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${interTight.variable} ${inter.variable} ${jetbrains.variable}`}>
       <head>
         <WebsiteJsonLd />
       </head>
