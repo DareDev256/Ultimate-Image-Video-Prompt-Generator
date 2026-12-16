@@ -11,13 +11,13 @@ export function displayOutput(prompt: ImagePrompt) {
 
   console.log('');
   console.log(pc.cyan(LINE));
-  console.log(pc.cyan(pc.bold(' JSON OUTPUT (for Nano Banana)')));
+  console.log(pc.cyan(pc.bold(' JSON OUTPUT (structured)')));
   console.log(pc.cyan(LINE));
   console.log('');
   console.log(json);
   console.log('');
   console.log(pc.green(LINE));
-  console.log(pc.green(pc.bold(' NATURAL LANGUAGE (for ChatGPT/DALL-E)')));
+  console.log(pc.green(pc.bold(' NATURAL LANGUAGE (plain text, any model)')));
   console.log(pc.green(LINE));
   console.log('');
   console.log(wrapText(natural, 60));

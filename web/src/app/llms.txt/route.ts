@@ -5,6 +5,7 @@ import { BLOG_POSTS } from '@/lib/blog';
 import { wizardCategories, videoCategories } from '@/lib/categories';
 import feedCards from '@/data/feed-cards.json';
 import { isHeldImage } from '@/lib/held-images';
+import { MENU, joinNames } from '@/lib/registry';
 
 // Every count below is read from the bundled data at build time. The old
 // static public/llms.txt typed 1,377 prompts, 13 categories and 30 showcase
@@ -25,13 +26,16 @@ export function GET() {
   const cards = (feedCards as { skip?: boolean }[]).filter((c) => !c.skip).length;
   const fetched = meta.lastFetched.slice(0, 10);
 
+  const wired = joinNames(MENU.filter((m) => m.access.via !== 'none').map((m) => m.label));
+  const promptOnly = joinNames(MENU.filter((m) => m.access.via === 'none').map((m) => m.label));
   const body = `# Ultimate Image & Video Prompt Generator
 
-> Nine modern AI image and video engines side by side, with ${total} curated prompts from open-source repos and X (library fetched ${fetched}). A swipe feed that teaches one prompt move per real output, a guided wizard, per-source credit, and a photo blur tool that runs on the device. Built by [DareDev256](https://github.com/DareDev256) in Toronto.
+> ${MENU.length} current AI image and video engines side by side, with ${total} curated prompts from open-source repos and X (library fetched ${fetched}). A swipe feed that teaches one prompt move per real output, a guided wizard, per-source credit, and a photo blur tool that runs on the device. Built by [DareDev256](https://github.com/DareDev256) in Toronto.
 
 ## Highlights
 
-- **Models wired:** Nano Banana Pro (Gemini 3 Pro Image, free daily tries), GPT-Image-2 (OpenAI), Seedance 2.0, Veo 3.1, Kling 3.0, plus the open-source spectrum: Wan 2.6, HunyuanVideo, LTX-Video 2.0, Mochi 1
+- **Models wired:** ${wired}
+- **Prompt only:** ${promptOnly}
 - **${images.toLocaleString('en-US')} image prompts + ${videos} video prompts** from 5 open-source repos (\`YouMind-OpenLab/awesome-nano-banana-pro-prompts\` CC BY 4.0, \`ZeroLu/awesome-gpt-image\` MIT, \`ImgEdify/Awesome-GPT4o-Image-Prompts\` MIT, \`Anil-matcha/Awesome-GPT-Image-2-API-Prompts\` no licence, \`songguoxs/awesome-video-prompts\` no licence), each credited to its creator
 - **Swipe feed:** ${cards} real outputs, each with the one phrase that made it highlighted and a one-line why
 - **${categories}-category wizard:** subject, environment, lighting, camera, atmosphere, colour, film, composition and more

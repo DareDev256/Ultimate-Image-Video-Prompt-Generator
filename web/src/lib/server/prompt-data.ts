@@ -9,6 +9,7 @@
  */
 
 import { readFileSync } from 'node:fs';
+import { canonicalModelName } from '@/lib/registry';
 import { join } from 'node:path';
 
 export interface RawImagePrompt {
@@ -42,20 +43,8 @@ const DATA_DIR = join(process.cwd(), 'public', 'data');
 let _imageCache: RawImagePrompt[] | null = null;
 let _videoCache: RawVideoPrompt[] | null = null;
 
-const MODEL_CANONICAL: Record<string, string> = {
-  'nano banana pro': 'Nano Banana Pro',
-  'nano-banana pro': 'Nano Banana Pro',
-  'nano banana 2': 'Nano Banana 2',
-  'gpt-image-2': 'GPT-Image-2',
-  'gpt image 2': 'GPT-Image-2',
-  'gpt4o': 'GPT-4o Image',
-  'gpt-4o': 'GPT-4o Image',
-  'gpt-4o image': 'GPT-4o Image',
-};
-
 export function canonicalModel(name?: string): string | undefined {
-  if (!name) return name;
-  return MODEL_CANONICAL[name.trim().toLowerCase()] ?? name.trim();
+  return canonicalModelName(name);
 }
 
 export function loadImagePrompts(): RawImagePrompt[] {

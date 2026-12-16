@@ -19,7 +19,7 @@ import { MODEL_NAMES, MODEL_COLORS } from '@/lib/models';
 import { buildRandomPrompt, flattenPromptToText } from '@/lib/diverse-pick';
 import { useDiversePick } from '@/hooks/useDiversePick';
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
-import { readApiKey } from '@/lib/api-key-resolver';
+import { readApiKey, modelHasFreeTier } from '@/lib/api-key-resolver';
 import type { ImagePrompt, VideoPrompt } from '@/hooks/useInspirationData';
 
 export default function QuickModePage() {
@@ -34,19 +34,15 @@ export default function QuickModePage() {
   const diversePick = useDiversePick();
 
   useEffect(() => {
-    // Reads from the right localStorage slot — fal-hosted models share `falApiKey`,
-    // direct models use `<model>ApiKey`. Nano Banana also passes if free tier is available.
-    setHasApiKey(!!readApiKey(modelId) || modelId === 'nano-banana');
+    // Reads from the right localStorage slot (models behind one provider share it).
+    // A model with a free tier also passes.
+    setHasApiKey(!!readApiKey(modelId) || modelHasFreeTier(modelId));
   }, [modelId]);
 
   const handleRandomize = () => {
     const randomPrompt = buildRandomPrompt(wizardCategories, diversePick);
 
-    setPrompt(
-      modelId === 'nano-banana'
-        ? JSON.stringify(randomPrompt, null, 2)
-        : flattenPromptToText(randomPrompt),
-    );
+    setPrompt(flattenPromptToText(randomPrompt));
   };
 
   const handleCopy = () => copyToClipboard(prompt);
@@ -65,7 +61,6 @@ export default function QuickModePage() {
     router.push(`/create/${modelId}/generate`);
   };
 
-  const isJson = modelId === 'nano-banana';
 
   // Pre-fill prompt from URL param (e.g., when remixing from a blog post or feed card)
   useEffect(() => {
@@ -148,7 +143,7 @@ export default function QuickModePage() {
           >
             <div className="flex items-center justify-between mb-3">
               <span className="text-sm text-[var(--color-text-muted)]">
-                {isJson ? 'JSON Prompt' : 'Natural Language Prompt'}
+                Prompt
               </span>
               <div className="flex items-center gap-2">
                 <button
@@ -181,18 +176,15 @@ export default function QuickModePage() {
             <textarea
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
-              placeholder={
-                isJson
-                  ? '{\n  "subject": {\n    "description": "Your subject here..."\n  },\n  ...\n}'
-                  : 'Describe your image in natural language...'
-              }
+              placeholder="Describe it in plain sentences..."
+
               className={`
                 flex-1 min-h-[300px] p-4 rounded-xl
                 bg-[var(--color-bg-deep)] border border-[var(--color-border)]
                 text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)]
                 focus:outline-none focus:border-[var(--color-primary)]
                 resize-none transition-colors
-                ${isJson ? 'font-mono text-sm' : 'text-base'}
+                text-base
               `}
             />
 

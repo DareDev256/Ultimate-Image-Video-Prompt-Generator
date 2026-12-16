@@ -5,6 +5,7 @@ import type { StudioJob, StudioTile } from '@/lib/studio/apps';
 import type { StudioFlow } from '@/lib/server/studio-apps';
 import { VARY_LABELS } from '@/lib/studio/factory';
 import { PressOrigin } from './PressOrigin';
+import { defaultModel } from '@/lib/registry';
 
 /** The CSS move a camera-move tile performs, by the wizard's own option text. */
 const MOVE_CLASS: Record<string, string> = {
@@ -153,7 +154,7 @@ export function HomeWall({
 
       <nav className="st-foot" aria-label="More">
         <Link href="/feed">Library of {promptCount.toLocaleString('en-US')} prompts</Link>
-        <Link href="/create/nano-banana">Guided taps, one question a screen</Link>
+        <Link href={`/create/${defaultModel('image').id}`}>Guided taps, one question a screen</Link>
         <Link href="/swipe">Swipe and learn</Link>
         <Link href="/anatomy">Anatomy of a prompt</Link>
         <Link href="/sources">Sources and credits</Link>

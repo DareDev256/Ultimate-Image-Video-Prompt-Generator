@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { Particles } from '@/components/effects/Particles';
 import { ModelType } from '@/context/WizardContext';
-import { MODEL_NAMES, MODEL_COLORS } from '@/lib/models';
+import { MODEL_NAMES, MODEL_COLORS, isVideoId } from '@/lib/models';
 
 interface GalleryItem {
   id: string;
@@ -69,7 +69,7 @@ export default function GalleryPage() {
 
       const link = document.createElement('a');
       link.href = downloadUrl;
-      link.download = `generation-${item.timestamp}.${item.model === 'kling' ? 'mp4' : 'png'}`;
+      link.download = `generation-${item.timestamp}.${isVideoId(item.model) ? 'mp4' : 'png'}`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -163,7 +163,7 @@ export default function GalleryPage() {
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
               {items.map((item, index) => {
                 const mediaUrl = item.result.imageUrl || item.result.videoUrl;
-                const isVideo = item.model === 'kling';
+                const isVideo = isVideoId(item.model);
 
                 return (
                   <motion.div
@@ -267,7 +267,7 @@ export default function GalleryPage() {
               <div className="flex flex-col md:flex-row h-full">
                 {/* Media */}
                 <div className="relative md:w-2/3 aspect-square md:aspect-auto bg-black">
-                  {selectedItem.model === 'kling' ? (
+                  {isVideoId(selectedItem.model) ? (
                     <video
                       src={selectedItem.result.videoUrl}
                       controls

@@ -21,6 +21,7 @@ import {
   Settings
 } from 'lucide-react';
 import type { ModelType } from '@/context/WizardContext';
+import { MENU, canMake, menuFor } from '@/lib/registry';
 
 interface ModelOption {
   id: ModelType;
@@ -34,110 +35,33 @@ interface ModelOption {
   badge?: string;
 }
 
-// Editorial-aligned palette — each model still has identity via icon tint,
-// but the palette is pulled into the holo cloud's iridescent register
-// (cobalt / cyan / magenta / lime / mint / amber / violet). No more Y2K
-// arcade neon.
-const models: ModelOption[] = [
-  {
-    id: 'nano-banana',
-    name: 'Nano Banana Pro',
-    type: 'image',
-    icon: <Sparkles className="w-8 h-8" />,
-    description: 'Gemini 3 Pro Image — text-in-image SOTA + free tier',
-    features: ['4K capable', 'World-knowledge grounded', '25/day free'],
-    color: '#ff2d7a', // hot pink — primary
-    glowColor: 'rgba(255, 45, 122, 0.32)',
-    badge: 'NEW',
-  },
-  {
-    id: 'openai',
-    name: 'GPT-Image-2',
-    type: 'image',
-    icon: <Wand2 className="w-8 h-8" />,
-    description: 'OpenAI flagship — broke arena leaderboard by 242 pts',
-    features: ['Up to 4K', 'Photorealistic', 'Style transfer'],
-    color: '#5ee8a0', // mint — success
-    glowColor: 'rgba(94, 232, 160, 0.32)',
-    badge: 'NEW',
-  },
-  {
-    id: 'seedance',
-    name: 'Seedance 2.0',
-    type: 'video',
-    icon: <Film className="w-8 h-8" />,
-    description: 'ByteDance — best image-to-video, $0.022/sec Fast tier',
-    features: ['Multi-shot from 1 prompt', 'Phoneme-level lip-sync', '20s coherent'],
-    color: '#ffa726', // amber
-    glowColor: 'rgba(255, 167, 38, 0.32)',
-    badge: 'HOT',
-  },
-  {
-    id: 'veo',
-    name: 'Veo 3.1',
-    type: 'video',
-    icon: <Clapperboard className="w-8 h-8" />,
-    description: 'Google DeepMind — only model with native 4K@60 + audio',
-    features: ['Native synced audio', '1080p / 4K', 'Best dialogue clarity'],
-    color: '#a855f7', // violet
-    glowColor: 'rgba(168, 85, 247, 0.32)',
-    badge: 'NEW',
-  },
-  {
-    id: 'kling',
-    name: 'Kling 3.0',
-    type: 'video',
-    icon: <Video className="w-8 h-8" />,
-    description: 'Multi-shot subject consistency 3–15s',
-    features: ['5/10 sec', 'Subject continuity', 'Multi-character audio'],
-    color: '#ff2bd1', // iri-magenta
-    glowColor: 'rgba(255, 43, 209, 0.32)',
-  },
-  {
-    id: 'hunyuan',
-    name: 'HunyuanVideo',
-    type: 'video',
-    icon: <Cpu className="w-8 h-8" />,
-    description: 'Tencent · 13B open-source · prosumer-runnable',
-    features: ['Strong text alignment', '720p · 5s/10s', 'Self-hostable on 24GB+ GPU'],
-    color: '#16e5ff', // iri-cyan
-    glowColor: 'rgba(22, 229, 255, 0.32)',
-    badge: 'OPEN',
-  },
-  {
-    id: 'wan',
-    name: 'Wan 2.6',
-    type: 'video',
-    icon: <Aperture className="w-8 h-8" />,
-    description: 'Alibaba · open-source · MoE architecture',
-    features: ['~$0.05/sec hosted', '480p · 720p', 'High-noise + low-noise experts'],
-    color: '#ffa726', // amber, paired with seedance
-    glowColor: 'rgba(255, 167, 38, 0.32)',
-    badge: 'OPEN',
-  },
-  {
-    id: 'ltx',
-    name: 'LTX-Video 2.0',
-    type: 'video',
-    icon: <Layers className="w-8 h-8" />,
-    description: 'Lightricks · cheapest hosted at ~$0.04/sec',
-    features: ['1080p · 4K', 'DiT architecture', 'Built for speed'],
-    color: '#c8ff3a', // iri-lime
-    glowColor: 'rgba(200, 255, 58, 0.32)',
-    badge: 'CHEAP',
-  },
-  {
-    id: 'mochi',
-    name: 'Mochi 1',
-    type: 'video',
-    icon: <Box className="w-8 h-8" />,
-    description: 'Genmo AI · 10B Apache 2.0 · self-host friendly',
-    features: ['Apache 2.0 license', 'Strong prompt-following', 'Asymmetric DiT'],
-    color: '#ff2bd1', // iri-magenta, paired with kling
-    glowColor: 'rgba(255, 43, 209, 0.32)',
-    badge: 'OPEN',
-  },
-];
+const IMAGE_ICONS = [Sparkles, Wand2, Aperture, Layers, Box, Cpu];
+const VIDEO_ICONS = [Video, Film, Clapperboard, Aperture, Cpu, Layers, Box];
+
+const hexToRgba = (hex: string, alpha: number) => {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+};
+
+/** One card per current model. Everything on a card is read from the registry. */
+const models: ModelOption[] = (() => {
+  let img = 0;
+  let vid = 0;
+  return MENU.map((m): ModelOption => {
+    const Icon = m.kind === 'image' ? IMAGE_ICONS[img++ % IMAGE_ICONS.length] : VIDEO_ICONS[vid++ % VIDEO_ICONS.length];
+    const how = m.freeTier ? 'Free tries' : canMake(m) ? 'Makes here with your key' : 'Writes the prompt';
+    return {
+      id: m.id as ModelType,
+      name: m.label,
+      type: m.kind,
+      icon: <Icon className="w-8 h-8" />,
+      description: `${m.maker}. ${m.rules.tip.split(/(?<=[.!?])\s/)[0]}`,
+      features: [how, m.price ? m.price.text.split(/(?<=\.)\s/)[0] : 'Price not printed by the maker'],
+      color: m.color,
+      glowColor: hexToRgba(m.color, 0.32),
+    };
+  });
+})();
 
 export default function CreatePage() {
   const router = useRouter();
@@ -212,14 +136,14 @@ export default function CreatePage() {
             color: 'var(--paper)',
           }}
         >
-          Nine engines. <br />
+          {MENU.length} engines. <br />
           <span className="highlight">same wizard</span>.
         </h1>
         <p
           className="text-base"
           style={{ color: 'var(--color-text-secondary)', fontFamily: 'var(--font-body)' }}
         >
-          Two image, seven video. Pick a model — every wizard step adapts to it.
+          {menuFor('image').length} image, {menuFor('video').length} video. Pick a model — every wizard step adapts to it.
         </p>
       </motion.div>
 
@@ -581,7 +505,7 @@ export default function CreatePage() {
         </p>
         <p className="text-[var(--color-text-muted)] text-sm">
           <span className="text-[var(--color-text-secondary)]">Option 2:</span>{' '}
-          Use the wizard to build your prompt, copy the JSON, and paste it into any GenAI (Gemini, ChatGPT, Midjourney, Runway, etc.)
+          Use the wizard to build your prompt, copy the prompt, and paste it into any image or video tool
         </p>
       </motion.div>
 

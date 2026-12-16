@@ -1,106 +1,102 @@
 /**
- * Shared factory for fal.ai-hosted video model routes.
+ * One route factory for every video model that runs through fal.ai.
  *
- * fal.ai exposes many open-source video models behind the same queue API
- * (Wan, Hunyuan, LTX, Mochi, plus the proprietary ones we already have).
- * Every route does the same dance — validate prompt + key, validate the
- * provider's specific param shape, submit + poll, return a video URL.
+ * The model's path, name, and allowed values come from the registry, so a new
+ * fal model is a registry entry plus a three-line route file:
  *
- * Use this factory to keep per-model route files thin (≤20 lines each):
+ *   export const POST = createFalVideoRoute('seedance-2-5', { durationAs: 'string' });
  *
- *   export const POST = createFalVideoRoute({
- *     displayName: 'Wan 2.6',
- *     model: 'fal-ai/wan-2.6/text-to-video',
- *     buildInput: ({ prompt, body }) => ({ prompt, ... }),
- *   });
+ * Request shape: { prompt, apiKey, duration?, aspectRatio?, resolution?, tier?, generateAudio? }
+ * Anything outside the registry's limits for that model is a 400.
  *
- * The factory enforces the standard request shape:
- *   { prompt: string, apiKey: string, ...modelSpecificFields }
+ * These routes have not been called against the live API (no key, no spend in
+ * the build that added them). Input names come from the fal pages recorded in
+ * the registry's `source` links.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
 import { validatePrompt, validateApiKey } from '@/lib/validation';
 import { falQueueGenerate, FalQueueError } from '@/lib/fal-queue';
+import { getModel } from '@/lib/registry';
 
 interface FalVideoOutput {
   video?: { url: string };
   seed?: number;
 }
 
-/** Discriminated build result so TypeScript narrows cleanly. */
-export type BuildInputResult =
-  | { ok: true; input: Record<string, unknown> }
-  | { ok: false; error: string; status?: number };
-
-interface FalVideoRouteConfig {
-  /** Human-readable name returned in success response. */
-  displayName: string;
-  /** fal.ai model path (e.g. 'fal-ai/wan-2.6/text-to-video'). */
-  model: string;
-  /** Build the input payload for fal from the validated request body. */
-  buildInput: (ctx: {
-    prompt: string;
-    body: Record<string, unknown>;
-  }) => BuildInputResult;
-  /** Optional custom poll interval (ms). Default 5000. */
-  intervalMs?: number;
-  /** Optional custom max poll attempts. Default 60 (5 min). */
+export interface FalRouteOptions {
+  /** How fal wants the length: 8, "8" or "8s". */
+  durationAs?: 'number' | 'string' | 'seconds';
+  /** Send generate_audio. Off for models where sound is always on. */
+  sendAudioFlag?: boolean;
+  /** Longest wait, in poll attempts of 5 seconds. */
   maxAttempts?: number;
 }
 
-export function createFalVideoRoute(config: FalVideoRouteConfig) {
+export function createFalVideoRoute(modelId: string, opts: FalRouteOptions = {}) {
+  const model = getModel(modelId);
+  if (model.access.via !== 'fal') throw new Error(`${modelId} is not a fal model`);
+  const access = model.access;
+  const { limits, defaults } = model;
+
+  const fail = (what: string, allowed: readonly (string | number)[]) =>
+    NextResponse.json({ error: `Invalid ${what}. Must be one of: ${allowed.join(', ')}` }, { status: 400 });
+
   return async function POST(request: NextRequest) {
     try {
       const body = (await request.json()) as Record<string, unknown>;
-      const { prompt, apiKey } = body as { prompt?: unknown; apiKey?: unknown };
 
-      const promptResult = validatePrompt(prompt);
+      const promptResult = validatePrompt(body.prompt);
       if (!promptResult.valid) return promptResult.error;
-
-      const keyResult = validateApiKey(apiKey);
+      const keyResult = validateApiKey(body.apiKey);
       if (!keyResult.valid) return keyResult.error;
 
-      const built = config.buildInput({ prompt: promptResult.sanitized, body });
-      if (!built.ok) {
-        return NextResponse.json({ error: built.error }, { status: built.status ?? 400 });
-      }
+      const duration = body.duration ?? defaults.duration;
+      const aspectRatio = body.aspectRatio ?? defaults.aspectRatio;
+      const resolution = body.resolution ?? defaults.resolution;
+      const tier = body.tier ?? defaults.tier ?? 'pro';
+      const generateAudio = body.generateAudio ?? defaults.generateAudio ?? true;
+
+      if (typeof duration !== 'number' || !limits.durations.includes(duration)) return fail('duration', limits.durations);
+      if (typeof aspectRatio !== 'string' || !limits.aspects.includes(aspectRatio)) return fail('aspect ratio', limits.aspects);
+      if (typeof resolution !== 'string' || !limits.resolutions.includes(resolution)) return fail('resolution', limits.resolutions);
+      if (limits.tiers && (typeof tier !== 'string' || !limits.tiers.includes(tier))) return fail('tier', limits.tiers);
+      if (typeof generateAudio !== 'boolean') return NextResponse.json({ error: 'generateAudio must be true or false' }, { status: 400 });
+
+      const path = tier === 'fast' && access.fastPath ? access.fastPath : access.path;
+      const input: Record<string, unknown> = {
+        prompt: promptResult.sanitized,
+        duration:
+          opts.durationAs === 'seconds' ? `${duration}s` : opts.durationAs === 'string' ? String(duration) : duration,
+        aspect_ratio: aspectRatio,
+        resolution,
+      };
+      if (opts.sendAudioFlag !== false && limits.audioToggle) input.generate_audio = generateAudio;
 
       const { output, requestId } = await falQueueGenerate<Record<string, unknown>, FalVideoOutput>({
-        model: config.model,
+        model: path,
         apiKey: keyResult.key,
-        input: built.input,
-        intervalMs: config.intervalMs,
-        maxAttempts: config.maxAttempts,
+        input,
+        maxAttempts: opts.maxAttempts,
       });
 
       const videoUrl = output.video?.url;
-      if (!videoUrl) {
-        return NextResponse.json({ error: 'No video URL in response' }, { status: 502 });
-      }
+      if (!videoUrl) return NextResponse.json({ error: 'No video URL in response' }, { status: 502 });
 
       return NextResponse.json({
         videoUrl,
         taskId: requestId,
+        duration,
         seed: output.seed,
-        model: config.displayName,
+        model: tier === 'fast' && access.fastPath ? `${model.label} Fast` : model.label,
+        hasAudio: limits.audioToggle ? generateAudio : true,
       });
     } catch (error) {
       if (error instanceof FalQueueError) {
         return NextResponse.json({ error: error.publicMessage }, { status: error.status });
       }
-      console.error(`${config.displayName} generation error:`, error);
+      console.error(`${model.label} generation error:`, error);
       return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
     }
   };
-}
-
-/** Common validators reusable across video routes. */
-export function validateAspect(v: unknown, allowed: readonly string[]): string | null {
-  if (typeof v !== 'string' || !allowed.includes(v)) return null;
-  return v;
-}
-
-export function validateNumber(v: unknown, allowed: readonly number[]): number | null {
-  if (typeof v !== 'number' || !allowed.includes(v)) return null;
-  return v;
 }

@@ -12,6 +12,7 @@
  */
 
 import type { ModelType } from '@/context/WizardContext';
+import { MODELS, type ModelLimits } from '@/lib/registry';
 
 /** localStorage key namespace. Bump if shape changes incompatibly. */
 const STORAGE_KEY = 'uipg.user-settings.v1';
@@ -19,16 +20,16 @@ const STORAGE_KEY = 'uipg.user-settings.v1';
 /* ─── Image-model defaults ─── */
 export interface ImageModelDefaults {
   size: string;    // '1024x1024', '1536x1024', etc.
-  quality: string; // model-specific (low/medium/high/auto for GPT-Image-2; n/a for Nano Banana)
+  quality: string; // model-specific, see the registry's `qualities`
 }
 
 /* ─── Video-model defaults ─── */
 export interface VideoModelDefaults {
-  aspectRatio: '16:9' | '9:16' | '1:1';
+  aspectRatio: string;
   duration: number;        // seconds
   resolution?: string;     // '720p' / '1080p' / etc
-  tier?: 'pro' | 'fast';   // Seedance/Veo
-  generateAudio?: boolean; // Veo
+  tier?: string;           // models with a fast tier
+  generateAudio?: boolean; // models with a sound switch
 }
 
 export type ModelDefaults = ImageModelDefaults | VideoModelDefaults;
@@ -37,64 +38,31 @@ export interface UserSettings {
   defaults: Partial<Record<ModelType, ModelDefaults>>;
 }
 
-/** Per-model factory defaults — used when nothing is in localStorage. */
-export const FACTORY_DEFAULTS: Record<ModelType, ModelDefaults> = {
-  'nano-banana': { size: '1024x1024', quality: 'auto' },
-  openai: { size: '1024x1024', quality: 'high' },
-  kling: { aspectRatio: '16:9', duration: 5 },
-  seedance: { aspectRatio: '16:9', duration: 5, resolution: '1080p', tier: 'pro' },
-  veo: { aspectRatio: '16:9', duration: 8, resolution: '1080p', tier: 'pro', generateAudio: true },
-  wan: { aspectRatio: '16:9', duration: 5, resolution: '720p' },
-  hunyuan: { aspectRatio: '16:9', duration: 5, resolution: '720p' },
-  ltx: { aspectRatio: '16:9', duration: 5, resolution: '720p' },
-  mochi: { aspectRatio: '16:9', duration: 5 },
-};
+/** Per-model factory defaults, read from the registry. Used when nothing is in localStorage. */
+export const FACTORY_DEFAULTS: Record<ModelType, ModelDefaults> = Object.fromEntries(
+  MODELS.map((m) => [m.id, { ...m.defaults }]),
+) as Record<ModelType, ModelDefaults>;
 
-/** Per-model UI option lists. Keep in sync with the matching API route validators. */
-export const OPTIONS: Record<ModelType, Record<string, readonly (string | number | boolean)[]>> = {
-  'nano-banana': {
-    size: ['1024x1024'] as const,
-    quality: ['auto'] as const,
-  },
-  openai: {
-    size: ['1024x1024', '1536x1024', '1024x1536', '2048x2048'] as const,
-    quality: ['low', 'medium', 'high', 'auto'] as const,
-  },
-  kling: {
-    aspectRatio: ['16:9', '9:16', '1:1'] as const,
-    duration: [5, 10] as const,
-  },
-  seedance: {
-    aspectRatio: ['16:9', '9:16', '1:1'] as const,
-    duration: [5, 10] as const,
-    resolution: ['720p', '1080p'] as const,
-    tier: ['pro', 'fast'] as const,
-  },
-  veo: {
-    aspectRatio: ['16:9', '9:16', '1:1'] as const,
-    duration: [4, 6, 8] as const,
-    resolution: ['720p', '1080p'] as const,
-    tier: ['pro', 'fast'] as const,
-    generateAudio: [true, false] as const,
-  },
-  wan: {
-    aspectRatio: ['16:9', '9:16', '1:1'] as const,
-    duration: [5] as const,
-    resolution: ['480p', '720p'] as const,
-  },
-  hunyuan: {
-    aspectRatio: ['16:9', '9:16', '1:1'] as const,
-    duration: [5, 10] as const,
-    resolution: ['540p', '720p'] as const,
-  },
-  ltx: {
-    aspectRatio: ['16:9', '9:16', '1:1'] as const,
-    resolution: ['720p', '1080p'] as const,
-  },
-  mochi: {
-    aspectRatio: ['16:9'] as const,
-  },
-};
+type OptionLists = Record<string, readonly (string | number | boolean)[]>;
+
+/** Per-model UI option lists, read from the registry's limits. Same lists the generate routes check. */
+export const OPTIONS: Record<ModelType, OptionLists> = Object.fromEntries(
+  MODELS.map((m): [string, OptionLists] => {
+    const l: ModelLimits = m.limits;
+    const lists: OptionLists = {};
+    if (m.kind === 'image') {
+      if (l.sizes) lists.size = l.sizes;
+      if (l.qualities) lists.quality = l.qualities;
+    } else {
+      lists.aspectRatio = l.aspects;
+      if (l.durations.length) lists.duration = l.durations;
+      if (l.resolutions.length) lists.resolution = l.resolutions;
+      if (l.tiers) lists.tier = l.tiers;
+      if (l.audioToggle) lists.generateAudio = [true, false];
+    }
+    return [m.id, lists];
+  }),
+) as Record<ModelType, OptionLists>;
 
 export function loadSettings(): UserSettings {
   if (typeof window === 'undefined') return { defaults: {} };

@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import { Particles } from '@/components/effects/Particles';
 import { ModelType } from '@/context/WizardContext';
-import { MODEL_NAMES, MODEL_COLORS } from '@/lib/models';
+import { MODEL_NAMES, MODEL_COLORS, isVideoId } from '@/lib/models';
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
 
 interface GenerationResult {
@@ -106,7 +106,7 @@ export default function ResultPage() {
 
       const link = document.createElement('a');
       link.href = downloadUrl;
-      link.download = `generation-${result.timestamp}.${result.model === 'kling' ? 'mp4' : 'png'}`;
+      link.download = `generation-${result.timestamp}.${isVideoId(result.model) ? 'mp4' : 'png'}`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -170,7 +170,7 @@ export default function ResultPage() {
   }
 
   const mediaUrl = result.result.imageUrl || result.result.videoUrl;
-  const isVideo = result.model === 'kling';
+  const isVideo = isVideoId(result.model);
 
   return (
     <div className="relative min-h-screen flex flex-col overflow-hidden">

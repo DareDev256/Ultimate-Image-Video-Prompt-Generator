@@ -1,6 +1,6 @@
 /**
  * What a link into the workspace can carry: /studio?app=gen-097, or
- * /studio?p=…&engine=veo&shape=16:9. Everything is checked, because a link
+ * /studio?p=…&engine=<model id>&shape=16:9. Everything is checked, because a link
  * is typed by strangers.
  */
 import type { ModelType } from '@/context/WizardContext';

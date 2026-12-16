@@ -6,13 +6,13 @@
  *   GET  https://queue.fal.run/<model>/requests/<id>/status       → polls status
  *   GET  https://queue.fal.run/<model>/requests/<id>              → final result when COMPLETED
  *
- * Used by /api/generate/seedance and /api/generate/veo. Same auth, same shape, two model IDs.
+ * Used by every fal route (see fal-video-route.ts). Same auth, same shape.
  */
 
 const FAL_QUEUE_BASE = 'https://queue.fal.run';
 
 export interface FalQueueOptions<TInput> {
-  /** fal model path, e.g. 'bytedance/seedance-2.0/text-to-video' or 'fal-ai/veo3.1'. */
+  /** fal model path, from the registry's access.path. */
   model: string;
   /** Provider-specific input payload. */
   input: TInput;

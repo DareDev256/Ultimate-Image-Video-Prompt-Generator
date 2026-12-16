@@ -140,7 +140,26 @@ const AXIS_MARKERS: Record<ShotAxis, RegExp> = Object.fromEntries(
   SHOT_AXES.map((a) => [a, new RegExp(AXIS_MARKER_SOURCES[a], 'i')]),
 ) as Record<ShotAxis, RegExp>;
 
-function matchAxis(haystack: string, terms: ShotTerm[], marker: RegExp): { score: number; matched: string[] } {
+/**
+ * Second fallback, for plain sentences. Typed prompts and the official
+ * example prompts are written as ordinary sentences ("a red fox in the snow at
+ * dawn"). They name every axis and match neither the mined terms nor the
+ * category words above, so they scored 0 to 6 in total. These patterns read
+ * the way a person says each thing. Same rule as the marker: weak evidence,
+ * a floor of 2, never more.
+ */
+const PLAIN_COLOURS =
+  'red|blue|green|yellow|orange|purple|pink|white|black|grey|gray|brown|golden|silver|crimson|scarlet|teal|turquoise|violet|amber|ivory';
+const AXIS_PLAIN: Record<ShotAxis, RegExp> = {
+  subject: /^\s*(a|an|the|two|three|one|my|her|his|their)\s+(?:[a-z'-]+\s+){0,3}[a-z'-]{3,}\b/i,
+  setting: /\b(in|on|at|inside|outside|beside|across|under|over|near|through|along|into|beneath|behind)\s+(?:(?:a|an|the|her|his|their|my|our)\s+)?(?!the style|style|color|colour|tone|mode|case|order|front of)[a-z-]{3,}/i,
+  light: /\b(dawn|dusk|sunrise|sunset|twilight|midnight|noon|morning|evening|night|nighttime|daytime|moonlight|moonlit|starlight|overcast|fog|foggy|mist|misty|rain|raining|rainy|storm|stormy|snow|snowing|sun|sunny|dark|darkness|bright|dim|dimly|candle|candlelit|lantern|lamp|window|flame|fire|sparks?)\b/i,
+  camera: /\b(toward|towards|away from|from (above|below|behind|the side|the front|a distance)|overhead|top-?down|low angle|high angle|side view|front view|back view|over the shoulder|view of|seen from|point of view|camera|up close|far away|in the distance|centred|centered|foreground|background)\b/i,
+  grade: new RegExp(`\\b(${PLAIN_COLOURS}|black and white|bold colou?rs?|pale|bright colou?rs?)\\b`, 'i'),
+  mood: /\b(calm|quiet|peaceful|lonely|alone|joyful|happy|sad|angry|tense|warm|cold|cosy|cozy|mysterious|dramatic|gentle|soft|softly|playful|haunting|romantic|lively|still|silent|slow|slowly|sleepy|proud|fierce|hopeful|wistful|eerie|ominous|cheerful|hush(ed)?)\b/i,
+};
+
+function matchAxis(haystack: string, terms: ShotTerm[], marker: RegExp, plain?: RegExp): { score: number; matched: string[] } {
   const hits = terms.filter((t) => haystack.includes(t.term));
 
   if (hits.length === 0) {
@@ -151,8 +170,8 @@ function matchAxis(haystack: string, terms: ShotTerm[], marker: RegExp): { score
     //
     // A broad category word is weak evidence, and scores like weak evidence:
     // a floor of 2, never more, never outranking a real term match.
-    const m = haystack.match(marker);
-    return m ? { score: 2, matched: [m[0].toLowerCase()] } : { score: 0, matched: [] };
+    const m = haystack.match(marker) ?? (plain ? haystack.match(plain) : null);
+    return m ? { score: 2, matched: [m[0].trim().toLowerCase()] } : { score: 0, matched: [] };
   }
 
   hits.sort((a, b) => b.weight - a.weight);
@@ -183,7 +202,7 @@ export function scoreShot(input: string): ShotScore {
 
   const axes = {} as Record<ShotAxis, AxisResult>;
   for (const axis of SHOT_AXES) {
-    const { score, matched } = matchAxis(text, SHOT_TERMS[axis] ?? [], AXIS_MARKERS[axis]);
+    const { score, matched } = matchAxis(text, SHOT_TERMS[axis] ?? [], AXIS_MARKERS[axis], AXIS_PLAIN[axis]);
     axes[axis] = { axis, score, matched, wizardSteps: AXIS_TO_WIZARD[axis] };
   }
 

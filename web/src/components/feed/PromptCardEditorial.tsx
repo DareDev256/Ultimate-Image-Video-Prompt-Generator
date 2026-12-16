@@ -5,7 +5,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Copy, Check, Wand2, ExternalLink, Maximize2 } from 'lucide-react';
 import { useState } from 'react';
-import { MODEL_COLORS, MODEL_NAMES, isValidModel } from '@/lib/models';
+import { MODEL_COLORS, MODEL_NAMES } from '@/lib/models';
+import { canonicalModelName, defaultModel, findModel, isModelId, liveModel, menuFor } from '@/lib/registry';
 import type { ModelType } from '@/context/WizardContext';
 import type { FeedItem, FeedImagePrompt, FeedVideoPrompt } from '@/hooks/useFeedPrompts';
 
@@ -282,13 +283,15 @@ function shortRepo(repo: string): string {
  * Best-effort mapping from a feed item's source model to a wizard ModelType.
  * If we can't map cleanly, return null and hide the "Use template" CTA.
  */
+function asId(id: string): ModelType {
+  if (!isModelId(id)) throw new Error(`Unknown model id ${id}`);
+  return id;
+}
+
 function mapToWizardModel(item: FeedItem): ModelType | null {
-  if (item._type === 'video') return 'kling'; // any video → kling wizard for now
-  // Some feed entries are missing `model` — fall back to nano-banana wizard
-  // rather than crashing on a null toLowerCase.
-  const model = (item.model ?? '').toLowerCase();
-  if (!model) return 'nano-banana';
-  if (model.includes('nano banana') || model.includes('gemini')) return 'nano-banana';
-  if (model.includes('gpt-image') || model.includes('gpt-4o')) return 'openai';
-  return isValidModel(model) ? (model as ModelType) : 'nano-banana';
+  // Any video opens the first current video engine.
+  if (item._type === 'video') return asId(menuFor('video')[0].id);
+  // Some feed entries are missing `model`; fall back to the free-tier engine.
+  const entry = findModel(canonicalModelName(item.model ?? '') ?? item.model ?? '');
+  return asId(entry ? (liveModel(entry.id)?.id ?? defaultModel('image').id) : defaultModel('image').id);
 }

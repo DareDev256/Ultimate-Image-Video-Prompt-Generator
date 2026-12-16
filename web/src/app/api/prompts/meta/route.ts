@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { canonicalModelName } from '@/lib/registry';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -45,20 +46,7 @@ function buildCache() {
   const sourceCounts = new Map<string, { repo: string; repoUrl: string; count: number }>();
   const tagCounts = new Map<string, number>();
 
-  const MODEL_CANONICAL: Record<string, string> = {
-    'nano banana pro': 'Nano Banana Pro',
-    'nano-banana pro': 'Nano Banana Pro',
-    'nano banana 2': 'Nano Banana 2',
-    'gpt-image-2': 'GPT-Image-2',
-    'gpt image 2': 'GPT-Image-2',
-    'gpt4o': 'GPT-4o Image',
-    'gpt-4o': 'GPT-4o Image',
-    'gpt-4o image': 'GPT-4o Image',
-  };
-  const canonModel = (n?: string): string | undefined => {
-    if (!n) return n;
-    return MODEL_CANONICAL[n.trim().toLowerCase()] ?? n.trim();
-  };
+  const canonModel = (n?: string): string | undefined => canonicalModelName(n);
 
   for (const p of images) {
     const model = canonModel(p.model);

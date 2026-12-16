@@ -11,8 +11,8 @@ export async function showPostGenerationMenu(prompt: ImagePrompt): Promise<'rege
     const action = await p.select({
       message: 'What would you like to do?',
       options: [
-        { value: 'copy-json', label: '[c] Copy JSON', hint: 'for Nano Banana' },
-        { value: 'copy-natural', label: '[n] Copy Natural Language', hint: 'for ChatGPT' },
+        { value: 'copy-json', label: '[c] Copy JSON', hint: 'structured' },
+        { value: 'copy-natural', label: '[n] Copy Natural Language', hint: 'plain text, any model' },
         { value: 'copy-both', label: '[b] Copy Both' },
         { value: 'save', label: '[s] Save as Preset' },
         { value: 'regenerate', label: '[r] Regenerate', hint: 'start over' },

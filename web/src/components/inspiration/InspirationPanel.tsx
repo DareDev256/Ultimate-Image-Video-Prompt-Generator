@@ -1,5 +1,6 @@
 'use client';
 
+import { MENU, joinNames } from '@/lib/registry';
 import { useState, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Pin, PinOff, Image as ImageIcon, Video, Heart, Loader2, Info } from 'lucide-react';
@@ -205,7 +206,7 @@ export function InspirationPanel({ isOpen, onClose, onUseAsTemplate }: Inspirati
                   <div className="flex items-start gap-2">
                     <Info size={14} className="text-[var(--color-secondary)] mt-0.5 flex-shrink-0" />
                     <p className="text-xs text-[var(--color-text-secondary)]">
-                      These are <strong>text prompts</strong> for generating videos with AI tools like Kling, Veo3, or Hailuo. Copy and paste them into your preferred video generation tool.
+                      These are <strong>text prompts</strong> for generating videos with AI video tools such as {joinNames(MENU.filter((m) => m.kind === 'video').slice(0, 3).map((m) => m.label))}. Copy and paste them into your preferred video generation tool.
                     </p>
                   </div>
                 </div>

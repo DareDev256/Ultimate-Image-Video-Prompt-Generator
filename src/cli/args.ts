@@ -9,6 +9,7 @@ export interface CliArgs {
   quick?: boolean;
   help?: boolean;
   listTemplates?: boolean;
+  listModels?: boolean;
   analyze?: string;  // Image path to analyze
   favorites?: {
     action: 'add' | 'list' | 'remove';
@@ -36,6 +37,8 @@ export function parseArgs(args: string[]): CliArgs {
       result.help = true;
     } else if (arg === '--list-templates' || arg === '-l') {
       result.listTemplates = true;
+    } else if (arg === '--models') {
+      result.listModels = true;
     } else if (arg === '--template' || arg === '-t') {
       result.template = args[++i];
     } else if (arg === '--load') {
@@ -81,6 +84,7 @@ Options:
   --street                Street photography mode
   -a, --analyze <image>   Analyze an image and generate a matching prompt
   -l, --list-templates    List available templates
+  --models                List current image and video models, with source and date checked
   -h, --help              Show this help
 
 Favorites Commands:

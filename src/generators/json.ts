@@ -7,7 +7,7 @@ import type { ImagePrompt } from '../types';
  * - Primitives: returned as-is
  *
  * This ensures the JSON output contains only populated fields,
- * keeping payloads minimal for the Nano Banana (Gemini) API.
+ * keeping payloads minimal.
  */
 function cleanObject(obj: unknown): unknown {
   if (obj === null || obj === undefined) {
@@ -37,8 +37,7 @@ function cleanObject(obj: unknown): unknown {
  * Generates a JSON string from an {@link ImagePrompt},
  * with all empty/undefined fields recursively stripped.
  *
- * This is the primary output format for Nano Banana (Gemini) — the API
- * expects structured JSON describing the desired image.
+ * Structured output for tools that read JSON.
  *
  * @param prompt - The structured prompt data
  * @param compact - When true, outputs minified JSON (no whitespace). Defaults to false (pretty-printed, 2-space indent).

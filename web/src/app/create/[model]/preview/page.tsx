@@ -13,9 +13,9 @@ import {
 } from 'lucide-react';
 import { Particles } from '@/components/effects/Particles';
 import { WizardProvider, useWizard, ModelType } from '@/context/WizardContext';
-import { MODEL_NAMES, MODEL_COLORS, isValidModel } from '@/lib/models';
+import { MODEL_NAMES, MODEL_COLORS, isMenuModel, isValidModel, liveId } from '@/lib/models';
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
-import { readApiKey } from '@/lib/api-key-resolver';
+import { readApiKey, modelHasFreeTier } from '@/lib/api-key-resolver';
 
 function PreviewContent() {
   const router = useRouter();
@@ -29,7 +29,10 @@ function PreviewContent() {
 
   // Initialize from localStorage
   useEffect(() => {
-    if (isValidModel(modelId)) {
+    if (isValidModel(modelId) && !isMenuModel(modelId)) {
+      const live = liveId(modelId);
+      router.replace(live ? `/create/${live}/preview` : '/create');
+    } else if (isValidModel(modelId)) {
       // Load wizard state from localStorage if available
       const savedState = localStorage.getItem('wizardState');
       if (savedState) {
@@ -59,10 +62,9 @@ function PreviewContent() {
   }, [state]);
 
   const prompt = getFormattedPrompt();
-  const isJson = modelId === 'nano-banana';
-  // Nano Banana runs on the free tier without a key (the generate page enforces
+  // A model with a free tier runs without a key (the generate page enforces
   // the daily cap), same as Quick mode and the swipe feed's "Make it".
-  const onFreeTier = !hasApiKey && modelId === 'nano-banana';
+  const onFreeTier = !hasApiKey && modelHasFreeTier(modelId);
   const canGenerate = hasApiKey || onFreeTier;
 
   const handleCopy = () => copyToClipboard(prompt);
@@ -158,7 +160,7 @@ function PreviewContent() {
           >
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-sm font-medium text-[var(--color-text-muted)] tracking-wider">
-                {isJson ? 'JSON PROMPT' : 'NATURAL LANGUAGE PROMPT'}
+                PROMPT
               </h2>
               <button
                 onClick={handleCopy}
@@ -183,7 +185,7 @@ function PreviewContent() {
                 className={`
                   p-4 rounded-lg overflow-x-auto
                   bg-[var(--color-bg-deep)] border border-[var(--color-border)]
-                  ${isJson ? 'text-sm font-mono' : 'text-base whitespace-pre-wrap'}
+                  text-base whitespace-pre-wrap
                   text-[var(--color-text-secondary)]
                 `}
                 style={{ maxHeight: '400px' }}

@@ -15,7 +15,8 @@ import type { ModelType } from '@/context/WizardContext';
 import type { StudioFlow } from '@/lib/server/studio-apps';
 import { useFreeTier } from '@/hooks/useFreeTier';
 import { modelHasFreeTier, readApiKey } from '@/lib/api-key-resolver';
-import { MODEL_KIND, MODEL_NAMES } from '@/lib/models';
+import { MODEL_KIND, MODEL_NAMES, MENU_IDS } from '@/lib/models';
+import { defaultModel, getModel } from '@/lib/registry';
 import { scoreShot } from '@/lib/shot-grammar';
 import { tapQuestions, tapSentence } from '@/lib/tap-questions';
 import { SHAPES, coerceShape, finalPrompt, shapesFor } from '@/lib/studio/compose';
@@ -27,7 +28,7 @@ import { fillFraction } from '@/lib/studio/results';
 import { Pop } from './Pop';
 import { INBOX_KEY, type InboxItem, type LookLite } from './Workspace';
 
-const ENGINES = Object.keys(MODEL_NAMES) as ModelType[];
+const ENGINES: readonly ModelType[] = MENU_IDS;
 const STEPS = ['Subject', 'Look', 'Shot', 'Variations', 'Set'];
 
 /** One version's picture on the set card, keyed by its id (which is its prompt, engine and shape). */
@@ -53,7 +54,7 @@ export function Factory({ flow, flows, looks }: { flow: StudioFlow; flows: { id:
   const [shot, setShot] = useState<Record<string, string>>(flow.shot);
   const [vary, setVary] = useState<VaryAxis>(flow.vary);
   const [count, setCount] = useState<number>(flow.count);
-  const [engine, setEngineState] = useState<ModelType>(flow.kind === 'video' ? 'veo' : 'nano-banana');
+  const [engine, setEngineState] = useState<ModelType>(defaultModel(flow.kind === 'video' ? 'video' : 'image').id as ModelType);
   const [shape, setShape] = useState(flow.shape);
   const [open, setOpen] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
@@ -502,7 +503,9 @@ export function Factory({ flow, flows, looks }: { flow: StudioFlow; flows: { id:
                     ? 'Uses your key.'
                     : freeTier
                       ? `${remaining} free pictures left today. Making the set uses ${plan.run.length}.`
-                      : `${MODEL_NAMES[engine]} needs your key to make. The prompts are ready either way.`)}
+                      : getModel(engine).access.via === 'none'
+                        ? `${MODEL_NAMES[engine]} writes the prompt only. The prompts are ready to copy.`
+                        : `${MODEL_NAMES[engine]} needs your key to make. The prompts are ready either way.`)}
               </p>
             </div>
             <div className="st-node-out">
